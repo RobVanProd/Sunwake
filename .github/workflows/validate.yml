@@ -1,0 +1,85 @@
+name: Validate and capture SUNWAKE
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sunwake-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Godot tests and actual rendered views
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SUNWAKE_GODOT_VERSION: 4.7.2
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      GALLIUM_DRIVER: llvmpipe
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@v4
+
+      - name: Install a virtual display and software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2 \
+            libgl1 libgl1-mesa-dri libglx-mesa0 mesa-utils unzip
+
+      - name: Install pinned official Godot and verify its published checksum
+        run: |
+          set -euo pipefail
+          mkdir -p captures/ci/logs
+          sunwake_tools="$RUNNER_TEMP/sunwake-godot"
+          mkdir -p "$sunwake_tools"
+          cd "$sunwake_tools"
+          sunwake_archive="Godot_v${SUNWAKE_GODOT_VERSION}-stable_linux.x86_64.zip"
+          sunwake_release="https://github.com/godotengine/godot-builds/releases/download/${SUNWAKE_GODOT_VERSION}-stable"
+          curl --fail --location --retry 3 --max-time 180 \
+            "$sunwake_release/$sunwake_archive" --output "$sunwake_archive"
+          curl --fail --location --retry 3 --max-time 60 \
+            "$sunwake_release/SHA512-SUMS.txt" --output SHA512-SUMS.txt
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q "$sunwake_archive"
+          mv "Godot_v${SUNWAKE_GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          test "$(./godot --version | cut -d. -f1-3)" = "$SUNWAKE_GODOT_VERSION"
+          printf '%s\n' "$sunwake_tools" >> "$GITHUB_PATH"
+          ./godot --version > "$GITHUB_WORKSPACE/captures/ci/engine.txt"
+          sha512sum "$sunwake_archive" > "$GITHUB_WORKSPACE/captures/ci/engine_archive.sha512"
+
+      - name: Import and test the actual project
+        run: |
+          set -euo pipefail
+          timeout 120 godot --headless --path . --editor --import --quit \
+            2>&1 | tee captures/ci/logs/import.log
+          for sunwake_test in tests/test_*.gd; do
+            sunwake_name="$(basename "$sunwake_test" .gd)"
+            timeout 120 godot --headless --path . --script "$sunwake_test" -- --test \
+              2>&1 | tee "captures/ci/logs/$sunwake_name.log"
+          done
+          timeout 60 godot --headless --path . --quit-after 120 -- --test \
+            2>&1 | tee captures/ci/logs/main_scene.log
+
+      - name: Render the real game with Xvfb and Mesa
+        if: ${{ !cancelled() }}
+        run: |
+          xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp +extension GLX +render -noreset' \
+            bash scripts/ci_capture.sh captures/ci
+
+      - name: Upload screenshots, checksums, and test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunwake-validation-${{ github.sha }}
+          path: captures/ci/
+          if-no-files-found: error
+          retention-days: 14
+
