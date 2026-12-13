@@ -812,6 +812,8 @@ func _draw_ship_interior() -> void:
 		if zoom < 8:
 			label = str(room["kind"]).left(3).to_upper()
 		_text(p + Vector2(10, -7), label.to_upper(), 10, MUTED)
+	var airlock_label: Vector2 = origin + (interior.airlock_position - Vector2(0, 4.7)) * zoom
+	_text(airlock_label - Vector2(20, 0), "AIRLOCK", 9, TEAL)
 	var action := "A/D walk · W/S climb ladders between connected floors"
 	if ship_player.distance_to(interior.cockpit_position) < 2.6:
 		action = "F  UNDOCK AND TAKE THE HELM" if docked else "F  TAKE THE HELM"
@@ -992,17 +994,31 @@ func _draw_station() -> void:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and in_reach:
 			draw_line(suit - Vector2(0, 10), mouse, color, 2)
 	var state: Dictionary = world.status()
+	# A depressurized room has no escaping-air trail. Keep the original
+	# repair target readable even after the finite air supply has escaped.
+	var original_breach_open := false
+	for y in range(23, 27):
+		if world.get_cell(MaterialWorld.RIGHT, y) in [MaterialWorld.EMPTY, MaterialWorld.WATER]:
+			original_breach_open = true
+	if original_breach_open:
+		var breach_at := ROOM_ORIGIN + Vector2(MaterialWorld.RIGHT + 0.5, 25) * PIXEL
+		draw_rect(Rect2(breach_at - Vector2(7, 13), Vector2(14, 24)), ROSE, false, 1)
+		draw_line(breach_at + Vector2(7, -8), breach_at + Vector2(15, -18), ROSE, 1)
+		_text(breach_at + Vector2(17, -19), "BREACH", 10, ROSE)
+		_text(breach_at + Vector2(17, -6), "3  PATCH", 9, MUTED)
 	if state.get("breach_cells", 0) > 0 and world.pressure > 0.02:
 		for i in range(9):
 			var t := fposmod(elapsed * 36 + i * 8, 65)
 			draw_line(ROOM_ORIGIN + Vector2(89, 24) * PIXEL + Vector2(t, i - 4), ROOM_ORIGIN + Vector2(89, 24) * PIXEL + Vector2(t + 4, i - 4), Color(0.6, 0.8, 0.8, (1 - t / 65) * world.pressure), 1)
 	_text(ROOM_ORIGIN + Vector2(10, -10), "HEARTH NINE / BOTANICAL ARCHIVE", 12, AMBER)
+	draw_rect(Rect2(24, 126, 270, 158), Color(0.055, 0.05, 0.085, 0.94))
 	_text(Vector2(36, 148), "Pressure  %d%%" % roundi(world.pressure * 100), 14, TEAL if world.pressure >= 0.75 else ROSE)
 	_bar(Rect2(36, 158, 180, 5), world.pressure, TEAL)
 	_text(Vector2(36, 190), "Tool heat  %d / %d HU" % [world.heat_reservoir, world.total_tool_capacity], 12, CREAM)
 	_bar(Rect2(36, 200, 180, 5), world.heat_reservoir / world.total_tool_capacity, AMBER)
 	_text(Vector2(36, 230), "F at left airlock: return aboard", 11, MUTED)
 	_text(Vector2(36, 248), "B: open shipyard", 11, MUTED)
+	_text(Vector2(36, 270), "Hull gaps: %d  ·  3 PATCH repairs" % state.get("breach_cells", 0), 11, ROSE if state.get("breach_cells", 0) > 0 else TEAL)
 	for i in range(4):
 		var kind: String = ["heat", "cool", "patch", "cut"][i]
 		var rect := Rect2(30 + i * 112, 434, 104, 32)
@@ -1072,7 +1088,7 @@ func _draw_yard() -> void:
 		var color: Color = ShipModel.MODULES[module["kind"]]["color"]
 		draw_rect(Rect2(at - YARD_CELL * 0.5 + Vector2.ONE, YARD_CELL - Vector2(2, 2)), color.darkened(0.4))
 		draw_rect(Rect2(at - YARD_CELL * 0.5 + Vector2.ONE, YARD_CELL - Vector2(2, 2)), color, false, 1)
-		_text(at + Vector2(-5, 5), str(module["kind"]).left(1).to_upper(), 13, CREAM)
+		_text(at + Vector2(-8, 4), str(module["kind"]).left(2).to_upper(), 11, CREAM)
 	var mouse := get_global_mouse_position()
 	var cell := Vector2i(((mouse - YARD_ORIGIN) / YARD_CELL).round())
 	var valid: Dictionary = ship.can_add(selected_kind, cell)
@@ -1091,6 +1107,9 @@ func _draw_yard() -> void:
 	_text(Vector2(780, 280), "POWER MARGIN", 10, MUTED)
 	_text(Vector2(780, 302), "%+.0f" % stats["power"], 20, TEAL if stats["power"] >= 0 else ROSE)
 	_text(Vector2(780, 330), "+ center of mass", 10, MUTED)
+	var hovered: Dictionary = ship.get_module_at(cell)
+	if not hovered.is_empty():
+		_text(Vector2(780, 360), ShipModel.MODULES[hovered["kind"]]["name"], 11, CREAM)
 	_text(Vector2(38, 425), "Place connected rooms. LMB installs · RMB returns a module · B closes", 13, CREAM)
 	_text(Vector2(38, 447), "Added mass changes acceleration. Off-center thrust changes torque. Engines share reactor power.", 12, MUTED)
 

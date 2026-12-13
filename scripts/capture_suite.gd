@@ -19,6 +19,7 @@ var pointer := Vector2.ZERO
 var stages: Array[Dictionary] = []
 var assertions: Array[Dictionary] = []
 var captures: Array[Dictionary] = []
+var pointer_samples: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -144,26 +145,48 @@ func _tap(key: Key) -> void:
 	_set_key(key, false)
 
 
-func _point(at: Vector2) -> void:
+func _point(at: Vector2) -> bool:
 	pointer = at
-	# Input.parse_input_event expects window-space pointer coordinates. The
-	# transform also handles the small default window in a headless script run.
-	var screen: Vector2 = game.get_viewport().get_screen_transform() * at
+	var viewport: Viewport = game.get_viewport()
+	# Native Viewport.get_mouse_position polls the display-server cursor;
+	# headless falls back to Input's synthetic position. parse_input_event
+	# does not move the OS cursor, so native polling also needs a real warp.
+	# Source: godotengine/godot scene/main/viewport.cpp get_mouse_position,
+	# warp_mouse, and _make_input_local; Input.parse_input_event documentation.
+	var native_cursor: bool = DisplayServer.has_feature(DisplayServer.FEATURE_MOUSE)
+	if native_cursor:
+		viewport.warp_mouse(at)
+	# _make_input_local applies the inverse final transform to event.position;
+	# feed its matching window-relative position, never a desktop offset.
+	var window_position: Vector2 = viewport.get_final_transform() * at
 	var motion := InputEventMouseMotion.new()
-	motion.position = screen
-	motion.global_position = screen
+	motion.window_id = root.get_window_id()
+	motion.position = window_position
+	motion.global_position = window_position
 	Input.parse_input_event(motion)
 	Input.flush_buffered_events()
+	var observed: Vector2 = game.get_global_mouse_position()
+	var error_pixels: float = observed.distance_to(at)
+	pointer_samples.append({
+		"physics_step": physics_steps, "native_cursor_warp": native_cursor,
+		"requested": [at.x, at.y], "observed": [observed.x, observed.y],
+		"event_window_position": [window_position.x, window_position.y],
+		"error_logical_pixels": error_pixels
+	})
+	# X11 warps to whole native pixels. At the captured 1.5x scale that can
+	# round by less than one logical pixel, well within a 5px material cell.
+	return _check(error_pixels <= 1.0, "injected pointer reaches logical target %s (observed %s)" % [at, observed])
 
 
 func _mouse(down: bool) -> void:
 	if mouse_held == down:
 		return
 	mouse_held = down
-	var screen: Vector2 = game.get_viewport().get_screen_transform() * pointer
+	var window_position: Vector2 = game.get_viewport().get_final_transform() * pointer
 	var event := InputEventMouseButton.new()
-	event.position = screen
-	event.global_position = screen
+	event.window_id = root.get_window_id()
+	event.position = window_position
+	event.global_position = window_position
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = down
 	Input.parse_input_event(event)
@@ -238,11 +261,13 @@ func _station_jump(right: bool) -> void:
 	_set_key(key, false)
 
 
-func _work_on(cell: Vector2i, steps: int) -> void:
-	_point(game.ROOM_ORIGIN + (Vector2(cell) + Vector2(0.5, 0.5)) * game.PIXEL)
+func _work_on(cell: Vector2i, steps: int) -> bool:
+	if not _point(game.ROOM_ORIGIN + (Vector2(cell) + Vector2(0.5, 0.5)) * game.PIXEL):
+		return false
 	_mouse(true)
 	_advance(steps)
 	_mouse(false)
+	return true
 
 
 func _restore_station() -> bool:
@@ -255,7 +280,8 @@ func _restore_station() -> bool:
 	var heat_before: float = game.world.heat_reservoir
 	for y in range(36, 40):
 		for x in range(42, 45):
-			_work_on(Vector2i(x, y), 12)
+			if not _work_on(Vector2i(x, y), 12):
+				return false
 	if not _check(game.world.status()["gate_clear"] and game.world.heat_reservoir < heat_before, "pointer-driven heat spends the reservoir and opens a real walking passage"):
 		return false
 	if not _walk_station_x(63.0):
@@ -266,7 +292,8 @@ func _restore_station() -> bool:
 	if not _walk_station_x(83.0):
 		return false
 	_tap(KEY_3)
-	_work_on(Vector2i(89, 25), 20)
+	if not _work_on(Vector2i(89, 25), 20):
+		return false
 	_advance(420)
 	if not _check(game.world.is_restored(), "pointer-driven repair, heat, power, and elapsed time restore the station"):
 		return false
@@ -290,10 +317,12 @@ func _return_and_build() -> bool:
 		return false
 	_tap(KEY_5)
 	var mass_before: float = game.ship.properties()["mass"]
-	_point(game.YARD_ORIGIN + Vector2(1, -1) * game.YARD_CELL)
+	if not _point(game.YARD_ORIGIN + Vector2(1, -1) * game.YARD_CELL):
+		return false
 	_mouse(true)
 	_mouse(false)
-	_point(Vector2(920, 450))
+	if not _point(Vector2(920, 450)):
+		return false
 	return _check(game.ship.get_module_at(Vector2i(1, -1)).get("kind") == "greenhouse" and int(game.inventory["greenhouse"]) == 0 and game.ship.properties()["mass"] > mass_before, "pointer-driven construction attaches the recovered greenhouse above the habitat")
 
 
@@ -360,9 +389,10 @@ func _finish() -> void:
 		},
 		"success": failures == 0, "checks_passed": checks - failures, "checks_total": checks,
 		"fixed_step_seconds": DT, "physics_steps": physics_steps,
-		"method": "Actual main scene advanced at fixed steps with Input.parse_input_event keyboard and pointer events; no player/ship waypoint assignments or direct restoration/reward edits.",
+		"method": "Actual main scene advanced at fixed steps with Input.parse_input_event keyboard and pointer events; native mouse polling is synchronized using Viewport.warp_mouse. No player/ship waypoint assignments or direct restoration/reward edits.",
 		"limitations": ["Automated scripted replay, not a human control playtest", "Simulation steps are explicit; elapsed wall time is not a real-time performance benchmark", "PNG files, when present, contain actual Godot viewport pixels; no generated concept art is substituted"],
-		"stages": stages, "captures": captures, "assertions": assertions
+		"stages": stages, "captures": captures, "assertions": assertions,
+		"pointer_samples": pointer_samples
 	}
 	if not output_dir.is_empty():
 		var file := FileAccess.open(output_dir.path_join("capture_manifest.json"), FileAccess.WRITE)
