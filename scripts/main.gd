@@ -1,10 +1,11 @@
 extends Node2D
 
-## SUNWAKE's first complete mission. The flight and station views share saved
-## ship/mission state; a moving ship-local material grid is a later milestone.
+## SUNWAKE's playable restoration loop, modular walking interior, and bounded
+## onboard droplet experiment. Large moving material grids remain future work.
 const ShipModel = preload("res://scripts/ship_model.gd")
 const MaterialWorld = preload("res://scripts/material_world.gd")
 const FlightCollision = preload("res://scripts/flight_collision.gd")
+const ShipInterior = preload("res://scripts/ship_interior.gd")
 const SIZE := Vector2(960, 540)
 const STATION := Vector2(940, 80)
 const DOCK := Vector2(660, 150)
@@ -25,6 +26,17 @@ const ROSE := Color("d68491")
 
 var ship = ShipModel.new()
 var world = MaterialWorld.new()
+var interior = ShipInterior.new()
+var ship_player := Vector2(3, 9)
+var ship_player_velocity := Vector2.ZERO
+var ship_grounded := false
+var ship_climbing := false
+var ship_facing := 1.0
+var ship_jump_cooldown := 0.0
+var yard_return_mode := "ship"
+var last_world_acceleration := Vector2.ZERO
+var last_angular_acceleration := 0.0
+var planet_texture: Texture2D
 var mode := "flight"
 var docked := false
 var recovered := false
@@ -62,6 +74,9 @@ func _ready() -> void:
 	for i in range(180):
 		stars.append(Vector3(rng.randf_range(0, 960), rng.randf_range(0, 540), rng.randf_range(0.2, 1.0)))
 	ship.position = Vector2(80, 150)
+	interior.rebuild(ship.modules, false)
+	ship_player = interior.spawn_position()
+	planet_texture = _make_planet_texture()
 	var args := OS.get_cmdline_user_args()
 	testing = args.has("--test") or args.has("--no-save")
 	if not testing:
@@ -72,6 +87,10 @@ func _ready() -> void:
 		if arg == "--view=station":
 			ship.position = DOCK
 			dock_ship()
+			ship_player = interior.airlock_position
+			board_station()
+		if arg == "--view=ship":
+			enter_cabin()
 		if arg == "--view=yard":
 			ship.position = DOCK
 			dock_ship()
@@ -84,12 +103,21 @@ func _physics_process(dt: float) -> void:
 		return
 	simulation_steps += 1
 	world.step(dt)
-	if mode == "flight":
-		controls = {"throttle": _key(KEY_W) - _key(KEY_S), "strafe": _key(KEY_E) - _key(KEY_Q), "turn": _key(KEY_D) - _key(KEY_A), "brake": Input.is_physical_key_pressed(KEY_SPACE)}
+	last_world_acceleration = Vector2.ZERO
+	last_angular_acceleration = 0.0
+	if not docked and mode in ["flight", "ship"]:
+		controls = {"throttle": _key(KEY_W) - _key(KEY_S), "strafe": _key(KEY_E) - _key(KEY_Q), "turn": _key(KEY_D) - _key(KEY_A), "brake": Input.is_physical_key_pressed(KEY_SPACE)} if mode == "flight" else {}
 		var previous_position: Vector2 = ship.position
 		var previous_angle: float = ship.angle
+		var previous_velocity: Vector2 = ship.velocity
+		var previous_omega: float = ship.angular_velocity
 		ship.step(dt, controls)
 		resolve_flight_collisions(previous_position, previous_angle)
+		last_world_acceleration = (ship.velocity - previous_velocity) / dt
+		last_angular_acceleration = (ship.angular_velocity - previous_omega) / dt
+	interior.step(dt, ship.angle, last_world_acceleration, ship.angular_velocity, last_angular_acceleration)
+	if mode == "ship":
+		_step_ship_player(dt)
 	elif mode == "station":
 		_step_player(dt)
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -102,7 +130,7 @@ func _process(dt: float) -> void:
 	if not paused:
 		elapsed += dt
 		toast_time = maxf(0.0, toast_time - dt)
-	if mode == "flight":
+	if mode in ["flight", "ship"]:
 		camera = camera.lerp(ship.position + ship.velocity * 0.22, 1.0 - exp(-dt * 4.0))
 	queue_redraw()
 	if not capture_path.is_empty():
@@ -125,7 +153,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if help_open:
 				help_open = false
 			elif mode == "yard":
-				mode = "station"
+				mode = yard_return_mode
 			else:
 				paused = not paused
 			return
@@ -147,15 +175,33 @@ func _unhandled_input(event: InputEvent) -> void:
 				interact()
 			KEY_B:
 				if docked:
-					mode = "station" if mode == "yard" else "yard"
+					if mode == "yard":
+						mode = yard_return_mode
+					else:
+						yard_return_mode = mode
+						mode = "yard"
 				else:
 					_notify("Dock at Hearth Nine to rebuild your ship.")
+			KEY_TAB:
+				if mode == "flight":
+					enter_cabin()
+				elif mode == "ship":
+					_notify("Walk to the flight seat and press F to take the helm.")
+			KEY_G:
+				if mode == "ship":
+					interior.gravity_enabled = not interior.gravity_enabled
+					_notify("Tank gravity %s. Cabin walking gravity remains on." % ("on" if interior.gravity_enabled else "off"))
+					_save_quietly()
 			KEY_X:
 				if mode == "flight":
 					ship.assist = not ship.assist
 			KEY_SPACE:
 				if mode == "station" and grounded:
 					player_velocity.y = -34.0
+				elif mode == "ship" and (ship_grounded or interior.is_ladder(ship_player - Vector2(0, 1))):
+					ship_player_velocity.y = -30.0
+					ship_climbing = false
+					ship_jump_cooldown = 0.2
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				var choice := key - KEY_1
 				if mode == "yard":
@@ -192,17 +238,55 @@ func _notify(message: String) -> void:
 func interact() -> bool:
 	if mode == "flight":
 		return dock_ship()
+	if mode == "ship":
+		if ship_player.distance_to(interior.cockpit_position) < 2.6:
+			if docked:
+				return depart()
+			mode = "flight"
+			_notify("At the helm. TAB returns to your cabin.")
+			return true
+		if ship_player.distance_to(interior.airlock_position) < 2.6:
+			return board_station()
+		_notify("F at the flight seat takes the helm. F at the airlock boards a docked station.")
+		return false
 	if mode == "station":
+		if player.x < 15.0:
+			return enter_cabin(true)
 		if player.distance_to(POWER_SWITCH) < 8.0:
 			world.toggle_power()
 			_notify("Life support online. Seal the breach and thaw a path." if world.power_on else "Life support switched off.")
 			return true
 		if player.distance_to(PLANT_CRATE) < 8.0:
 			return recover_greenhouse()
-		if player.x < 19.0:
-			return depart()
 		_notify("Move near the power console, seed bank, or left airlock to interact.")
 	return false
+
+
+func enter_cabin(at_airlock: bool = false) -> bool:
+	if mode not in ["flight", "station", "ship"]:
+		return false
+	interior.rebuild(ship.modules, true)
+	mode = "ship"
+	ship_player = interior.airlock_position if at_airlock else interior.spawn_position()
+	ship_player_velocity = Vector2.ZERO
+	ship_climbing = false
+	_notify("Welcome aboard. A/D walk, W/S climb ladders. F at a seat or airlock.")
+	return true
+
+
+func board_station() -> bool:
+	if not docked or mode != "ship":
+		_notify("The airlock stays closed until you dock at a station.")
+		return false
+	if ship_player.distance_to(interior.airlock_position) >= 2.6:
+		_notify("Walk to the marked airlock before boarding.")
+		return false
+	mode = "station"
+	player = Vector2(18, 36)
+	player_velocity = Vector2.ZERO
+	_notify("Hearth Nine. F powers the console. Aim low on the ice to open a passage.")
+	_save_quietly()
+	return true
 
 
 func dock_ship() -> bool:
@@ -220,10 +304,11 @@ func dock_ship() -> bool:
 	ship.angular_velocity = 0.0
 	ship.angle = 0.0
 	docked = true
-	mode = "station"
-	player = Vector2(18, 36)
-	player_velocity = Vector2.ZERO
-	_notify("Docked. F at the power console. 1–4 select tools; hold mouse to use.")
+	mode = "ship"
+	interior.rebuild(ship.modules, true)
+	ship_player = interior.spawn_position()
+	ship_player_velocity = Vector2.ZERO
+	_notify("Docked. Walk right to the airlock and press F to board Hearth Nine.")
 	_save_quietly()
 	return true
 
@@ -273,6 +358,8 @@ func build_module(kind: String, cell: Vector2i) -> bool:
 		return false
 	inventory[kind] -= 1
 	ship.position = docking_origin()
+	interior.rebuild(ship.modules, true)
+	ship_player = interior.safe_position(ship_player)
 	_notify("Installed %s. Mass, inertia, and power updated." % ShipModel.MODULES[kind]["name"])
 	_save_quietly()
 	return true
@@ -294,6 +381,8 @@ func remove_module(cell: Vector2i) -> bool:
 		return false
 	inventory[kind] += 1
 	ship.position = docking_origin()
+	interior.rebuild(ship.modules, true)
+	ship_player = interior.safe_position(ship_player)
 	_notify("Module returned to your spare parts.")
 	_save_quietly()
 	return true
@@ -324,6 +413,38 @@ func _step_player(dt: float) -> void:
 	_move_player_axis(player_velocity.x * dt, true)
 	grounded = false
 	_move_player_axis(player_velocity.y * dt, false)
+
+
+func _step_ship_player(dt: float) -> void:
+	ship_jump_cooldown = maxf(0.0, ship_jump_cooldown - dt)
+	var direction := _key(KEY_D) - _key(KEY_A)
+	var climbing := _key(KEY_S) - _key(KEY_W)
+	ship_player_velocity.x = direction * 16.0
+	if direction != 0:
+		ship_facing = direction
+	var ladder: bool = interior.is_ladder(ship_player) or interior.is_ladder(ship_player - Vector2(0, 1))
+	if ladder and ship_jump_cooldown <= 0 and (climbing != 0 or (ship_climbing and direction == 0)):
+		ship_climbing = true
+		ship_player_velocity.y = climbing * 13.0
+	else:
+		ship_climbing = false
+		ship_player_velocity.y = minf(44.0, ship_player_velocity.y + 90.0 * dt)
+	_move_ship_axis(ship_player_velocity.x * dt, true)
+	ship_grounded = false
+	_move_ship_axis(ship_player_velocity.y * dt, false)
+	ship_grounded = ship_grounded or interior.has_floor(ship_player)
+
+
+func _move_ship_axis(distance: float, horizontal: bool) -> void:
+	var steps := maxi(1, int(ceil(absf(distance) / 0.18)))
+	for i in range(steps):
+		var candidate := ship_player + (Vector2(distance / steps, 0) if horizontal else Vector2(0, distance / steps))
+		if not interior.can_stand(candidate):
+			if not horizontal:
+				ship_grounded = distance > 0
+				ship_player_velocity.y = 0
+			return
+		ship_player = candidate
 
 
 func _move_player_axis(distance: float, horizontal: bool) -> void:
@@ -386,11 +507,16 @@ func resolve_flight_collisions(previous_position: Vector2, previous_angle: float
 
 
 func snapshot() -> Dictionary:
-	return {"schema_version": 1, "ship": ship.to_dict(), "world": world.to_dict(), "inventory": inventory.duplicate(), "docked": docked, "recovered": recovered, "mission_complete": mission_complete, "player": [player.x, player.y]}
+	return {"schema_version": 2, "ship": ship.to_dict(), "world": world.to_dict(), "interior": interior.to_dict(), "inventory": inventory.duplicate(), "docked": docked, "recovered": recovered, "mission_complete": mission_complete, "player": [player.x, player.y], "ship_player": [ship_player.x, ship_player.y], "resume_mode": yard_return_mode if mode == "yard" else mode}
 
 
 func apply_snapshot(data: Dictionary) -> bool:
-	if data.get("schema_version") != 1 or not data.get("ship") is Dictionary or not data.get("world") is Dictionary or not data.get("inventory") is Dictionary:
+	# Godot JSON numbers decode as floats. Array.has/in is type-sensitive,
+	# so validate the numeric version explicitly before accepting either schema.
+	var version: Variant = data.get("schema_version")
+	if not (version is int or version is float) or not is_finite(float(version)) or (version != 1 and version != 2):
+		return false
+	if not data.get("ship") is Dictionary or not data.get("world") is Dictionary or not data.get("inventory") is Dictionary:
 		return false
 	for key in ["docked", "recovered", "mission_complete"]:
 		if not data.get(key) is bool:
@@ -429,15 +555,44 @@ func apply_snapshot(data: Dictionary) -> bool:
 			return false
 	if data["docked"] and (next_ship.position.distance_to(docking_origin(next_ship)) > 0.01 or next_ship.velocity.length() > 0.01 or absf(next_ship.angle) > 0.01 or absf(next_ship.angular_velocity) > 0.01):
 		return false
+	var next_interior = ShipInterior.new()
+	var next_ship_player := Vector2.ZERO
+	var next_mode := "station" if data["docked"] else "flight"
+	if data["schema_version"] == 2:
+		if not data.get("interior") is Dictionary or not next_interior.from_dict(data["interior"], next_ship.modules):
+			return false
+		var at: Variant = data.get("ship_player")
+		if not at is Array or at.size() != 2:
+			return false
+		for coordinate: Variant in at:
+			if not (coordinate is int or coordinate is float) or not is_finite(float(coordinate)):
+				return false
+		next_ship_player = Vector2(float(at[0]), float(at[1]))
+		if not next_interior.can_stand(next_ship_player):
+			return false
+		if data.get("resume_mode") not in ["flight", "ship", "station"]:
+			return false
+		next_mode = data["resume_mode"]
+		if (next_mode == "station" and not data["docked"]) or (next_mode == "flight" and data["docked"]):
+			return false
+	else:
+		# Version 1 had no walking interior. Derive it without changing saved
+		# ship, station, inventory, or the existing boarding presentation.
+		next_interior.rebuild(next_ship.modules, false)
+		next_ship_player = next_interior.spawn_position()
 	ship = next_ship
 	world = next_world
+	interior = next_interior
+	ship_player = next_ship_player
+	ship_player_velocity = Vector2.ZERO
+	ship_climbing = false
 	inventory = next_inventory
 	docked = data["docked"]
 	recovered = data["recovered"]
 	mission_complete = data["mission_complete"]
 	player = Vector2(float(next_player[0]), float(next_player[1]))
 	player_velocity = Vector2.ZERO
-	mode = "station" if docked else "flight"
+	mode = next_mode
 	camera = ship.position
 	return true
 
@@ -490,6 +645,11 @@ func new_journey() -> void:
 	save_blocked = false
 	ship = ShipModel.new()
 	world = MaterialWorld.new()
+	interior = ShipInterior.new()
+	interior.rebuild(ship.modules, false)
+	ship_player = interior.spawn_position()
+	ship_player_velocity = Vector2.ZERO
+	ship_climbing = false
 	ship.position = Vector2(80, 150)
 	inventory = {"habitat": 1, "cargo": 2, "engine": 1, "radiator": 1, "greenhouse": 0}
 	recovered = false
@@ -508,6 +668,8 @@ func _draw() -> void:
 	_draw_background()
 	if mode == "flight":
 		_draw_flight()
+	elif mode == "ship" or (mode == "yard" and yard_return_mode == "ship"):
+		_draw_ship_interior()
 	else:
 		_draw_station()
 	_draw_hud()
@@ -525,16 +687,139 @@ func _draw_background() -> void:
 	var planet_center := Vector2(120, 90) - camera * 0.018
 	for radius in range(202, 180, -2):
 		draw_circle(planet_center, float(radius), Color(0.37, 0.19, 0.29, 0.035))
-	draw_circle(planet_center, 180, Color("382234"))
-	for y in range(-160, 170, 6):
-		var half := sqrt(maxf(0.0, 180.0 * 180.0 - y * y))
-		var color := Color("704252") if posmod(y, 18) == 0 else Color("4e2d42")
-		draw_line(planet_center + Vector2(-half, y), planet_center + Vector2(half, y), color, 3)
+	if planet_texture != null:
+		draw_texture_rect(planet_texture, Rect2(planet_center - Vector2(180, 180), Vector2(360, 360)), false)
 	for star: Vector3 in stars:
 		var pos := Vector2(fposmod(star.x - camera.x * star.z * 0.05, 960), fposmod(star.y - camera.y * star.z * 0.05, 540))
 		var color := CREAM
 		color.a = star.z * 0.65
 		draw_rect(Rect2(pos.round(), Vector2.ONE * (2 if star.z > 0.85 else 1)), color)
+		if star.z > 0.985:
+			draw_line(pos - Vector2(3, 0), pos + Vector2(3, 0), Color(0.8, 0.7, 0.7, 0.28))
+			draw_line(pos - Vector2(0, 3), pos + Vector2(0, 3), Color(0.8, 0.7, 0.7, 0.28))
+
+
+func _make_planet_texture() -> Texture2D:
+	# Original procedural pixel surface, cached once. This is game rendering,
+	# not a concept image substituted for an executable screenshot.
+	var surface := Image.create(240, 240, false, Image.FORMAT_RGBA8)
+	var palette := [Color("1e1729"), Color("342338"), Color("513044"), Color("754151"), Color("99545e"), Color("bd756d"), Color("d7937d")]
+	for y in range(240):
+		for x in range(240):
+			var normal := Vector2(float(x - 120), float(y - 120)) / 120.0
+			if normal.length_squared() > 1.0:
+				continue
+			var z := sqrt(1.0 - normal.length_squared())
+			var light := clampf(Vector3(normal.x, normal.y, z).dot(Vector3(-0.6, -0.4, 0.7).normalized()), 0.0, 1.0)
+			var pattern := sin(x * 0.094 + sin(y * 0.077) * 2.1) * 0.4 + sin(y * 0.061 + x * 0.016) * 0.25
+			var grain := float(posmod(x * 37 + y * 73 + x * y * 3, 17)) / 17.0 - 0.5
+			var shade := clampi(int(light * 4.5 + pattern + grain * 0.65), 0, 6)
+			surface.set_pixel(x, y, palette[shade])
+	return ImageTexture.create_from_image(surface)
+
+
+func _ship_view() -> Dictionary:
+	var bounds: Rect2 = interior.scene_bounds
+	var zoom := minf(12.0, minf(760.0 / (bounds.size.x + 4), 280.0 / (bounds.size.y + 4)))
+	return {"zoom": zoom, "origin": Vector2(480, 292) - bounds.get_center() * zoom}
+
+
+func _draw_ship_interior() -> void:
+	var view := _ship_view()
+	var zoom: float = view["zoom"]
+	var origin: Vector2 = view["origin"]
+	_text(Vector2(30, 135), "ABOARD YOUR SHIP  /  %s" % ("DOCKED AT HEARTH NINE" if docked else "UNDER WAY"), 13, AMBER)
+	draw_set_transform(origin, 0, Vector2.ONE * zoom)
+	for room: Dictionary in interior.rooms:
+		var rect: Rect2 = room["rect"]
+		var color: Color = ShipModel.MODULES[room["kind"]]["color"]
+		draw_rect(rect.grow(0.25), Color("292230"))
+		draw_rect(rect.grow(-0.7), Color("322a2b") if room["kind"] in ["habitat", "cockpit", "greenhouse"] else Color("272931"))
+		for n in range(1, 9):
+			draw_line(rect.position + Vector2(1, n), rect.position + Vector2(11, n), Color("393238"), 0.08)
+		draw_rect(Rect2(rect.position + Vector2(1.5, 1.2), Vector2(9, 0.3)), Color("987b5d"))
+		draw_rect(Rect2(rect.position + Vector2(3.4, 1.3), Vector2(3.0, 0.18)), AMBER)
+		var p := rect.position
+		match room["kind"]:
+			"cockpit":
+				draw_rect(Rect2(p + Vector2(1.4, 3.3), Vector2(3.4, 1.8)), Color("264146"))
+				draw_line(p + Vector2(1.8, 4.5), p + Vector2(4.2, 3.8), TEAL, 0.16)
+				draw_rect(Rect2(p + Vector2(2.3, 7.1), Vector2(1.7, 1.6)), Color("ac7656"))
+				draw_rect(Rect2(p + Vector2(2.2, 5.8), Vector2(0.5, 2.3)), Color("bd9068"))
+				draw_rect(Rect2(p + Vector2(8.0, 4.7), Vector2(2.2, 4.1)), Color("39494b"))
+				draw_rect(Rect2(p + Vector2(8.3, 5.1), Vector2(1.6, 2.5)), Color("668b85"), false, 0.13)
+				draw_rect(Rect2(p + Vector2(9.0, 6.1), Vector2(0.2, 1.3)), AMBER)
+			"habitat":
+				draw_rect(Rect2(p + Vector2(1.3, 7.2), Vector2(3.4, 1.5)), Color("936951"))
+				draw_rect(Rect2(p + Vector2(1.5, 7.0), Vector2(2.7, 0.7)), Color("c09b77"))
+				draw_rect(Rect2(p + Vector2(8.4, 6.7), Vector2(2, 0.4)), Color("b3946e"))
+				draw_line(p + Vector2(9.4, 7.1), p + Vector2(9.4, 8.9), color, 0.2)
+				draw_rect(Rect2(p + Vector2(9, 6.1), Vector2(0.4, 0.6)), CREAM)
+			"greenhouse":
+				for n in range(3):
+					var stem := p + Vector2(2.6 + n * 3, 8.3)
+					draw_rect(Rect2(stem - Vector2(0.7, 0), Vector2(1.4, 0.6)), Color("956e56"))
+					draw_line(stem, stem - Vector2(0, 2.6), Color("74a178"), 0.17)
+					for leaf in range(3):
+						draw_line(stem - Vector2(0, 0.6 + leaf * 0.55), stem + Vector2(0.8 if leaf % 2 else -0.8, -1.1 - leaf * 0.55), TEAL, 0.24)
+			"reactor":
+				for n in range(3):
+					draw_rect(Rect2(p + Vector2(3 + n * 2, 3.0), Vector2(1.5, 4.6)), Color("78523c"))
+					draw_rect(Rect2(p + Vector2(3.4 + n * 2, 3.4), Vector2(0.6, 3.6)), AMBER)
+				draw_line(p + Vector2(2, 8), p + Vector2(10, 8), Color("a77b56"), 0.4)
+			"engine":
+				for n in range(3):
+					draw_rect(Rect2(p + Vector2(2.0, 3.3 + n * 1.4), Vector2(7.5, 0.7)), color.darkened(0.25))
+				draw_rect(Rect2(p + Vector2(8.5, 3), Vector2(1.5, 4.5)), Color("a28d72"))
+			"cargo":
+				for n in range(3):
+					draw_rect(Rect2(p + Vector2(1.5 + n * 3.0, 7.0), Vector2(2.2, 1.8)), Color("987d65"))
+					draw_rect(Rect2(p + Vector2(1.7 + n * 3.0, 7.2), Vector2(1.8, 1.4)), Color("b09b7c"), false, 0.12)
+			"radiator":
+				for n in range(7):
+					draw_rect(Rect2(p + Vector2(2.2 + n, 2.5), Vector2(0.4, 5.8)), Color("82869e"))
+		for y in range(int(rect.position.y), int(rect.end.y)):
+			for x in range(int(rect.position.x), int(rect.end.x)):
+				var tile: int = interior.get_cell(x, y)
+				if tile == ShipInterior.HULL:
+					draw_rect(Rect2(x, y, 1, 1), color.darkened(0.16))
+					draw_rect(Rect2(x + 0.08, y + 0.1, 0.8, 0.18), color.lightened(0.18))
+					if (x + y) % 3 == 0:
+						draw_rect(Rect2(x + 0.3, y + 0.5, 0.14, 0.14), Color("483b35"))
+		if room["ladder"]:
+			var x := p.x + 6.0
+			draw_line(Vector2(x - 0.8, p.y), Vector2(x - 0.8, p.y + 10), Color("b59a6f"), 0.13)
+			draw_line(Vector2(x + 0.8, p.y), Vector2(x + 0.8, p.y + 10), Color("b59a6f"), 0.13)
+			for y in range(10):
+				draw_line(Vector2(x - 0.8, p.y + y + 0.5), Vector2(x + 0.8, p.y + y + 0.5), Color("b59a6f"), 0.12)
+	for tank: Dictionary in interior.tanks:
+		var bounds: Rect2 = tank["bounds"]
+		draw_rect(bounds, Color("203b43"))
+		draw_rect(bounds, Color("72978f"), false, 0.12)
+		for droplet: Vector2 in tank["positions"]:
+			draw_rect(Rect2(droplet - Vector2.ONE * 0.22, Vector2.ONE * 0.44), Color("79c8ca"))
+		draw_line(bounds.position + Vector2(0.25, 0.25), bounds.position + Vector2(bounds.size.x * 0.4, 0.25), Color("94c7bd"), 0.12)
+	var at := ship_player
+	draw_rect(Rect2(at + Vector2(-0.85, -2.8), Vector2(1.7, 2.0)), Color("c4b49a"))
+	draw_rect(Rect2(at + Vector2(-0.9, -3.6), Vector2(1.8, 1.3)), CREAM)
+	draw_rect(Rect2(at + Vector2(-0.2 if ship_facing > 0 else -0.7, -3.3), Vector2(1.0, 0.65)), AMBER)
+	draw_rect(Rect2(at + Vector2(-0.8, -0.8), Vector2(0.6, 0.8)), Color("8f857c"))
+	draw_rect(Rect2(at + Vector2(0.2, -0.8), Vector2(0.6, 0.8)), Color("8f857c"))
+	draw_set_transform(Vector2.ZERO)
+	for room: Dictionary in interior.rooms:
+		var p: Vector2 = origin + room["rect"].position * zoom
+		var label: String = ShipModel.MODULES[room["kind"]]["name"]
+		if zoom < 8:
+			label = str(room["kind"]).left(3).to_upper()
+		_text(p + Vector2(10, -7), label.to_upper(), 10, MUTED)
+	var action := "A/D walk · W/S climb ladders between connected floors"
+	if ship_player.distance_to(interior.cockpit_position) < 2.6:
+		action = "F  UNDOCK AND TAKE THE HELM" if docked else "F  TAKE THE HELM"
+	elif ship_player.distance_to(interior.airlock_position) < 2.6:
+		action = "F  BOARD HEARTH NINE" if docked else "AIRLOCK SECURED DURING FLIGHT"
+	_text(Vector2(30, 417), action, 14, AMBER)
+	_text(Vector2(30, 443), "G  Tank gravity: %s  ·  %d contained droplets  ·  Ship speed %.1f" % ["ON" if interior.gravity_enabled else "OFF", interior.water_count(), ship.velocity.length()], 12, TEAL)
+	_text(Vector2(30, 462), "Your layout defines these rooms. Onboard tanks respond to the vessel's acceleration and turns.", 12, MUTED)
 
 
 func _draw_flight() -> void:
@@ -585,10 +870,19 @@ func _draw_ship(at: Vector2, rotation_angle: float, zoom: float, throttle: float
 		var center: Vector2 = Vector2(module["cell"]) * ShipModel.CELL_SIZE
 		var spec: Dictionary = ShipModel.MODULES[kind]
 		var color: Color = spec["color"]
-		draw_rect(Rect2(center - Vector2(20, 14), Vector2(40, 28)), Color("6b5b56"))
+		var hull := PackedVector2Array([center + Vector2(-20, -9), center + Vector2(-15, -14), center + Vector2(15, -14), center + Vector2(20, -9), center + Vector2(20, 10), center + Vector2(15, 14), center + Vector2(-15, 14), center + Vector2(-20, 10)])
+		draw_colored_polygon(hull, Color("6b5b56"))
 		draw_rect(Rect2(center - Vector2(18, 12), Vector2(36, 24)), color)
 		draw_rect(Rect2(center - Vector2(15, 9), Vector2(30, 18)), Color("25272c"))
 		draw_rect(Rect2(center + Vector2(-18, 10), Vector2(36, 2)), Color("e4c69f"))
+		draw_line(center + Vector2(-14, -13), center + Vector2(14, -13), Color("d9c5a7"), 1)
+		for x in [-16, 15]:
+			for y in [-10, 10]:
+				draw_rect(Rect2(center + Vector2(x, y), Vector2.ONE), Color("4b4647"))
+		if ship.get_module_at(module["cell"] + Vector2i.DOWN).is_empty():
+			draw_rect(Rect2(center + Vector2(-10, 13), Vector2(20, 3)), Color("655347"))
+		if ship.get_module_at(module["cell"] + Vector2i.RIGHT).is_empty() and kind == "cockpit":
+			draw_colored_polygon(PackedVector2Array([center + Vector2(14, -9), center + Vector2(21, -5), center + Vector2(21, 5), center + Vector2(14, 8)]), Color("7da6a5"))
 		match kind:
 			"cockpit":
 				draw_rect(Rect2(center + Vector2(7, -8), Vector2(8, 9)), Color("72b3b0"))
@@ -633,6 +927,18 @@ func _draw_station() -> void:
 		draw_line(ROOM_ORIGIN + Vector2(x, 7) * PIXEL, ROOM_ORIGIN + Vector2(x, 40) * PIXEL, Color("3c4746"), 3)
 		if world.power_on:
 			draw_rect(Rect2(ROOM_ORIGIN + Vector2(x + 1, 9) * PIXEL, Vector2(26, 3)), AMBER)
+			var lamp := ROOM_ORIGIN + Vector2(x + 3.5, 10) * PIXEL
+			draw_colored_polygon(PackedVector2Array([lamp - Vector2(7, 0), lamp + Vector2(7, 0), lamp + Vector2(24, 110), lamp - Vector2(24, 110)]), Color(0.8, 0.62, 0.36, 0.055))
+		for y in [16, 28]:
+			draw_rect(Rect2(ROOM_ORIGIN + Vector2(x + 2, y) * PIXEL, Vector2(30, 2)), Color("39413f"))
+	# Pipes, hanging cable, and the service deck sit behind the material field.
+	var pipe_points := PackedVector2Array([ROOM_ORIGIN + Vector2(22, 35) * PIXEL, ROOM_ORIGIN + Vector2(22, 19) * PIXEL, ROOM_ORIGIN + Vector2(83, 19) * PIXEL, ROOM_ORIGIN + Vector2(83, 29) * PIXEL])
+	draw_polyline(pipe_points, Color("4b3f35"), 7)
+	draw_polyline(pipe_points, Color("8c7050"), 3)
+	for x in range(10, 89, 8):
+		var at := ROOM_ORIGIN + Vector2(x, 42) * PIXEL
+		draw_rect(Rect2(at, Vector2(34, 9)), Color("3e3438"))
+		draw_line(at + Vector2(3, 0), at + Vector2(25, 12), Color("79614c"), 2)
 	for x in range(55, 86, 6):
 		var root_at := ROOM_ORIGIN + Vector2(x, 39) * PIXEL
 		var height := 35 + posmod(x * 17, 58)
@@ -641,6 +947,8 @@ func _draw_station() -> void:
 		for n in range(5):
 			var leaf := root_at - Vector2(2, n * height / 6)
 			draw_line(leaf, leaf + Vector2(9 if n % 2 == 0 else -10, -9), green, 3)
+			draw_rect(Rect2(leaf + Vector2(7 if n % 2 == 0 else -12, -10), Vector2(6, 3)), green.lightened(0.15))
+		draw_rect(Rect2(root_at - Vector2(8, 1), Vector2(16, 5)), Color("8e6951"))
 	# Simulation cells are rendered directly; the decorations above carry no mass.
 	for y in range(MaterialWorld.H):
 		for x in range(MaterialWorld.W):
@@ -693,7 +1001,7 @@ func _draw_station() -> void:
 	_bar(Rect2(36, 158, 180, 5), world.pressure, TEAL)
 	_text(Vector2(36, 190), "Tool heat  %d / %d HU" % [world.heat_reservoir, world.total_tool_capacity], 12, CREAM)
 	_bar(Rect2(36, 200, 180, 5), world.heat_reservoir / world.total_tool_capacity, AMBER)
-	_text(Vector2(36, 230), "F at left airlock: return to flight", 11, MUTED)
+	_text(Vector2(36, 230), "F at left airlock: return aboard", 11, MUTED)
 	_text(Vector2(36, 248), "B: open shipyard", 11, MUTED)
 	for i in range(4):
 		var kind: String = ["heat", "cool", "patch", "cut"][i]
@@ -709,7 +1017,7 @@ func _draw_station() -> void:
 func _draw_hud() -> void:
 	draw_rect(Rect2(0, 0, 960, 70), Color(0.05, 0.043, 0.07, 0.93))
 	_text(Vector2(28, 36), "S U N W A K E", 24, CREAM)
-	_text(Vector2(29, 56), "FIRST LIGHT  /  PROTOTYPE 0.1", 10, MUTED)
+	_text(Vector2(29, 56), "FIRST LIGHT  /  PROTOTYPE 0.2", 10, MUTED)
 	_text(Vector2(722, 29), "H  HELP    ESC  PAUSE", 11, MUTED)
 	_text(Vector2(722, 48), "F5  SAVE    F9  LOAD", 11, MUTED)
 	var objective := "01  Fly to Hearth Nine. Dock at the amber beacon."
@@ -721,9 +1029,13 @@ func _draw_hud() -> void:
 		objective = "FIRST LIGHT COMPLETE  ·  A living garden travels with you."
 	_text(Vector2(30, 100), objective, 15, TEAL if mission_complete else CREAM)
 	draw_rect(Rect2(0, 510, 960, 30), Color("15131f"))
-	var hint := "W/S thrust · A/D turn · Q/E strafe · SPACE brake · X flight assist · F dock"
-	if mode != "flight":
+	var hint := "W/S thrust · A/D turn · Q/E strafe · SPACE brake · X assist · F dock · TAB cabin"
+	if mode == "station":
 		hint = "A/D walk · SPACE jump · 1–4 tools · Mouse aim/use · F interact · B shipyard"
+	elif mode == "ship":
+		hint = "A/D walk · W/S ladders · SPACE jump · F seat/airlock · G tank gravity · B shipyard"
+	elif mode == "yard":
+		hint = "1–5 select module · LMB attach · RMB remove · B or ESC return aboard"
 	_text(Vector2(28, 529), hint, 12, MUTED)
 
 
@@ -787,21 +1099,23 @@ func _draw_help() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.02, 0.015, 0.035, 0.91))
 	_text(Vector2(120, 85), "JOURNEY PAUSED" if paused else "A SMALL SHIP. SOMETHING WORTH SAVING.", 22, CREAM)
 	var lines := [
-		"Fly to the amber beacon. Brake, face right, and press F to dock.",
+		"Fly to the amber beacon. Brake, face right, and press F to dock your ship.",
 		"W/S: forward/reverse   A/D: rotate   Q/E: strafe   SPACE: brake",
-		"X toggles flight assist. With assist off, momentum carries you onward.",
-		"Inside: A/D walk, SPACE jump. F operates the nearby console or seed bank.",
+		"X toggles flight assist. TAB leaves the helm; the ship keeps moving.",
+		"Aboard: A/D walk, W/S climb ladders. F at the seat pilots or undocks.",
+		"F at your ship's airlock boards a docked station. F at its left exit returns.",
+		"Station: A/D walk, SPACE jump. F operates the console or seed bank.",
 		"1 heat / 2 cool / 3 patch / 4 cut. Aim with the mouse; hold LMB.",
 		"Turn on power. Melt a path through the ice. Patch the right-wall breach.",
 		"At 75% pressure with power and a clear ice gate, recover the seed bank.",
 		"B opens the shipyard. Select a room, then attach it beside an existing one.",
-		"Return to the left airlock and press F. Your new ship is ready to fly.",
+		"Visit the greenhouse you attached. G toggles the onboard tank's gravity.",
 		"F5 saves, F9 loads. Major mission and building actions also save.",
 		"H or ESC closes help. ESC pauses. While paused, N starts a new journey."
 	]
 	for i in range(lines.size()):
-		_text(Vector2(120, 133 + i * 27), lines[i], 14, MUTED if i % 2 else CREAM)
-	_text(Vector2(120, 463), "EARLY PROTOTYPE: one destination, stylized materials, no ship-interior fluid coupling yet.", 11, AMBER)
+		_text(Vector2(120, 125 + i * 25), lines[i], 13, MUTED if i % 2 else CREAM)
+	_text(Vector2(120, 471), "EARLY PROTOTYPE: one destination and bounded tank droplets; full moving-grid fluids are future work.", 11, AMBER)
 
 
 func _text(at: Vector2, text: String, size: int = 14, color: Color = CREAM) -> void:

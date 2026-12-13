@@ -87,9 +87,14 @@ func _test_flight_and_docking() -> void:
 	check(not game.dock_ship() and not game.docked, "docking rejects a misaligned hull")
 	game.ship.angle = 0.0
 	check(game.interact(), "flight interaction docks at a valid beacon approach")
-	check(game.mode == "station" and game.docked, "successful docking enters the station state")
+	check(game.mode == "ship" and game.docked, "successful docking enters the ship cabin")
 	check(game.ship.velocity == Vector2.ZERO and game.ship.angular_velocity == 0.0, "dock constraint cancels free flight velocities")
 	check(game.ship.position == game.docking_origin(), "dock constraint positions the ship at its layout-aware collar")
+	check(game.interior.matches_layout(game.ship.modules), "docked walking rooms match the authoritative vessel layout")
+	check(game.ship_player == game.interior.spawn_position(), "docking places the astronaut at a valid cockpit spawn")
+	check(not game.board_station(), "boarding is rejected while the astronaut is away from the airlock")
+	check(_walk_cabin_to(game.interior.airlock_position.x), "keyboard walking reaches the ship airlock")
+	check(game.interact() and game.mode == "station", "airlock interaction boards the station from the cabin")
 	game.player = game.PLANT_CRATE
 	check(not game.recover_greenhouse() and int(game.inventory["greenhouse"]) == 0, "the seed bank cannot be recovered before restoration")
 
@@ -192,16 +197,105 @@ func _test_construction_and_departure() -> void:
 	check(not game.build_module("greenhouse", Vector2i(3, 0)), "depleted module inventory cannot build another greenhouse")
 	check(game.remove_module(Vector2i(2, 0)), "dockside removal returns a removable greenhouse")
 	check(int(game.inventory["greenhouse"]) == 1 and game.ship.modules.size() == before_count, "removal refunds exactly the module that existed")
-	check(game.build_module("greenhouse", Vector2i(2, 0)), "refunded greenhouse can be installed again")
+	check(game.build_module("greenhouse", Vector2i(1, -1)), "refunded greenhouse can be installed above the habitat")
 	game.mode = "station"
 	game.player = Vector2(12, 39.8)
-	check(game.interact(), "the airlock interaction departs after construction")
+	check(game.interact() and game.mode == "ship" and game.docked, "station airlock returns to the docked ship after construction")
+	_test_walkable_greenhouse()
+	check(_walk_cabin_to(game.interior.cockpit_position.x), "keyboard walking returns to the flight seat")
+	check(game.interact(), "the cockpit interaction departs after construction")
 	check(not game.docked and game.mode == "flight", "departure restores the flight state")
 	check(game.mission_complete and game.recovered, "departing with an installed recovered greenhouse completes the mission")
 	check(game._has_module("greenhouse"), "the recovered room remains on the departing vessel")
 	var cargo_count: int = int(game.inventory["cargo"])
 	check(not game.build_module("cargo", Vector2i(3, 0)), "building is unavailable while undocked")
 	check(int(game.inventory["cargo"]) == cargo_count, "undocked build rejection preserves spare parts")
+	_test_motion_inside_cabin()
+
+
+func _frames(count: int) -> void:
+	for n in range(count):
+		game._physics_process(DT)
+
+
+func _walk_cabin_to(target: float) -> bool:
+	var direction: float = signf(target - game.ship_player.x)
+	if absf(target - game.ship_player.x) < 0.15:
+		return true
+	var key: Key = KEY_D if direction > 0 else KEY_A
+	_press(key, true)
+	var reached := false
+	for n in range(600):
+		_frames(1)
+		if (game.ship_player.x - target) * direction >= -0.1:
+			reached = true
+			break
+	_press(key, false)
+	return reached
+
+
+func _climb_cabin_to(target: float) -> bool:
+	var direction: float = signf(target - game.ship_player.y)
+	var key: Key = KEY_S if direction > 0 else KEY_W
+	_press(key, true)
+	var reached := false
+	for n in range(600):
+		_frames(1)
+		if (game.ship_player.y - target) * direction >= -0.03:
+			reached = true
+			break
+	_press(key, false)
+	return reached
+
+
+func _test_walkable_greenhouse() -> void:
+	check(game.interior.matches_layout(game.ship.modules), "construction rebuilds walkable rooms from the changed ship layout")
+	check(_walk_cabin_to(18.0), "keyboard walking reaches the generated habitat ladder")
+	check(_climb_cabin_to(-1.1), "holding W climbs through the generated upper-room hatch")
+	check(_walk_cabin_to(15.0), "keyboard walking leaves the ladder onto the greenhouse floor")
+	_frames(12)
+	check(game.interior.module_cell_at(game.ship_player - Vector2(0, 0.2)) == Vector2i(1, -1), "the astronaut occupies the greenhouse that was actually installed")
+	var upstairs: Dictionary = game.snapshot().duplicate(true)
+	check(upstairs["schema_version"] == 2 and upstairs["resume_mode"] == "ship", "version two snapshot records the interior view and walking position")
+	var decoded: Variant = JSON.parse_string(JSON.stringify(upstairs))
+	check(decoded is Dictionary and game.apply_snapshot(decoded), "an upstairs cabin save survives JSON serialization")
+	check(game.snapshot() == upstairs, "cabin snapshot restores player position and every onboard droplet")
+	var water_before: int = game.interior.water_count()
+	_press(KEY_G, true)
+	_press(KEY_G, false)
+	_frames(3)
+	check(not game.interior.gravity_enabled, "G toggles the onboard tank gravity device")
+	var acceleration_sum := 0.0
+	for tank: Dictionary in game.interior.tanks:
+		acceleration_sum += tank["effective_acceleration"].length()
+	check(acceleration_sum < 0.001, "disabled tank gravity removes acceleration in a stationary docked cabin")
+	check(game.interior.water_count() == water_before, "changing tank gravity preserves its droplet count")
+	_press(KEY_G, true)
+	_press(KEY_G, false)
+	_frames(3)
+	check(game.interior.gravity_enabled, "G restores the tank gravity device")
+	check(_walk_cabin_to(18.0) and _climb_cabin_to(8.9), "holding S returns through the same ladder to the lower deck")
+
+
+func _test_motion_inside_cabin() -> void:
+	_press(KEY_S, true)
+	_frames(60)
+	_press(KEY_S, false)
+	check(game.ship.velocity.x < -20.0, "the completed ship gains speed under reverse thrust")
+	_press(KEY_TAB, true)
+	_press(KEY_TAB, false)
+	check(game.mode == "ship" and not game.docked, "TAB enters the cabin during flight")
+	check(not game.board_station(), "an undocked ship cannot board the station")
+	var position_before: Vector2 = game.ship.position
+	var water_before: int = game.interior.water_count()
+	_frames(12)
+	check(game.ship.position.distance_to(position_before) > 0.1, "the ship continues moving while the player walks inside")
+	check(game.last_world_acceleration.x > 0.1, "force-bounded cabin assistance produces real braking acceleration")
+	var response := 0.0
+	for tank: Dictionary in game.interior.tanks:
+		response = maxf(response, absf(tank["effective_acceleration"].x))
+	check(response > 0.1 and game.interior.water_count() == water_before, "ship acceleration reaches the onboard experiment without losing droplets")
+	check(game.interact() and game.mode == "flight", "F at the flight seat resumes piloting without another docking transition")
 
 
 func _test_snapshot_validation() -> void:
@@ -215,6 +309,10 @@ func _test_snapshot_validation() -> void:
 	var malformed: Dictionary = expected.duplicate(true)
 	malformed["schema_version"] = 99
 	_expect_rejected(malformed, "unknown save schema")
+	for invalid_version: Variant in [true, 2.5, INF]:
+		malformed = expected.duplicate(true)
+		malformed["schema_version"] = invalid_version
+		_expect_rejected(malformed, "invalid schema type/value " + str(invalid_version))
 	malformed = expected.duplicate(true)
 	malformed["inventory"]["cargo"] = -1
 	_expect_rejected(malformed, "negative module inventory")
@@ -239,6 +337,35 @@ func _test_snapshot_validation() -> void:
 	malformed = expected.duplicate(true)
 	malformed["docked"] = true
 	_expect_rejected(malformed, "docked state with a freely departing vessel pose")
+	malformed = expected.duplicate(true)
+	malformed["ship_player"] = [NAN, 9]
+	_expect_rejected(malformed, "non-finite cabin player position")
+	malformed = expected.duplicate(true)
+	malformed["ship_player"] = [999, 9]
+	_expect_rejected(malformed, "cabin player outside the generated hull")
+	malformed = expected.duplicate(true)
+	malformed["resume_mode"] = "yard"
+	_expect_rejected(malformed, "unsupported saved view")
+	malformed = expected.duplicate(true)
+	malformed["resume_mode"] = "station"
+	_expect_rejected(malformed, "station view while the vessel is undocked")
+	malformed = expected.duplicate(true)
+	malformed["interior"]["modules"][0]["cell"] = [8, 4]
+	_expect_rejected(malformed, "interior layout that disagrees with the flight vessel")
+	malformed = expected.duplicate(true)
+	malformed["interior"]["tanks"][0]["positions"].pop_back()
+	_expect_rejected(malformed, "missing onboard droplet in a saved tank")
+	var legacy: Dictionary = expected.duplicate(true)
+	legacy["schema_version"] = 1
+	legacy.erase("interior")
+	legacy.erase("ship_player")
+	legacy.erase("resume_mode")
+	var legacy_json: Variant = JSON.parse_string(JSON.stringify(legacy))
+	check(legacy_json is Dictionary and game.apply_snapshot(legacy_json), "version one JSON journey migrates by deriving its missing interior")
+	check(game.ship.to_dict() == expected["ship"] and game.world.to_dict() == expected["world"] and game.inventory == expected["inventory"], "version one migration preserves vessel, station, and inventory")
+	check(game.interior.matches_layout(game.ship.modules) and game.ship_player == game.interior.spawn_position(), "legacy migration supplies matching rooms and a safe cockpit position")
+	check(game.mode == "flight" and game.snapshot()["schema_version"] == 2, "legacy undocked journey resumes in flight and writes the current schema")
+	check(game.apply_snapshot(expected), "current version snapshot restores after the migration regression")
 
 
 func _expect_rejected(data: Dictionary, label: String) -> void:
@@ -252,7 +379,7 @@ func _test_file_save_and_load() -> void:
 	check(game.save_game(TEST_PATH, false), "actual save API writes the isolated test file")
 	check(FileAccess.file_exists(TEST_PATH) and not FileAccess.file_exists(TEST_PATH + ".tmp"), "successful save leaves a final file rather than a pending temporary")
 	var disk_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
-	check(disk_data is Dictionary and disk_data.get("schema_version") == 1, "saved file contains a versioned JSON mission")
+	check(disk_data is Dictionary and disk_data.get("schema_version") == 2, "saved file contains a version-two JSON mission")
 	game.ship.position = Vector2(5, -200)
 	game.inventory["cargo"] = 0
 	check(game.load_game(TEST_PATH), "actual load API accepts the valid test file")
@@ -260,7 +387,7 @@ func _test_file_save_and_load() -> void:
 	check(game.save_game(TEST_PATH, false), "repeated save safely replaces the test file")
 	check(FileAccess.file_exists(TEST_PATH + ".bak"), "replacement save retains its previous test-file backup")
 	var backup_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH + ".bak"))
-	check(backup_data is Dictionary and backup_data.get("schema_version") == 1, "test backup contains a complete prior snapshot")
+	check(backup_data is Dictionary and backup_data.get("schema_version") == 2, "test backup contains a complete prior snapshot")
 	var corrupt_file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
 	if corrupt_file == null:
 		check(false, "test can create its isolated malformed save")

@@ -8,15 +8,15 @@ SUNWAKE is a space exploration and restoration game built around reactive pixel 
 
 *Concept art, not an executable screenshot. The current prototype uses simpler procedural graphics.*
 
-## Current build: First Light, prototype 0.1
+## Current build: First Light, prototype 0.2
 
 This repository includes a runnable **native Godot prototype** and the longer-term game design. The first mission connects flight, restoration, and ship building:
 
 1. Pilot your ship to **Hearth Nine**.
-2. Brake and align with its docking beacon, then board the greenhouse.
+2. Brake and align with its docking beacon. Walk through your ship to the airlock, then board the greenhouse.
 3. Restore power, thaw a walkable passage through the ice, and patch the hull breach.
 4. Recover the living seed bank and its greenhouse module.
-5. Fit that module to your own ship in the dockside builder.
+5. Fit that module to your own ship in the dockside builder, then walk into the room you added.
 6. Depart in the altered vessel. Save and reload the journey.
 
 ### Implemented
@@ -24,6 +24,8 @@ This repository includes a runnable **native Godot prototype** and the longer-te
 - Direct 2D flight with thrust, reverse jets, strafing, rotation, optional flight assist, and force-limited braking.
 - A connected modular ship layout with mass, center of mass, rotational inertia, off-center engine torque, and propulsion limited by reactor power.
 - A dockside builder with finite spare parts, placement preview, connectivity checks, removal/refunds, and the recovered greenhouse.
+- Walkable ship rooms generated from that same layout, with side doors, floor hatches, and ladders to vertically attached rooms.
+- Small onboard droplet tanks that react to actual ship acceleration, braking, and rotation, plus an experimental tank-gravity toggle.
 - A 96 × 48 material grid with moving water, ice, metal, glass, heat conduction, latent heat, and a finite heat-tool reservoir.
 - A simplified compartment pressure model: finite outflow through hull gaps and a regulated air supply after repair.
 - A small astronaut controller, reachable tools, actual collision with the frozen obstruction, mission interactions, and one-time recovery.
@@ -32,7 +34,7 @@ This repository includes a runnable **native Godot prototype** and the longer-te
 
 ### Boundaries of this prototype
 
-Flight and boarding use separate views. The ship's cutaway reflects its module layout, but freely walking through custom ship interiors is not implemented. The material grid belongs to the station; liquids are not yet simulated inside a moving or rotating ship. The starter uses one static destination and simplified collision and pressure rules. It does not yet include combat, ship fracture, NPCs, a star-system campaign, audio, final pixel art, or arbitrary salvage.
+Flight, the walking ship interior, and the boarded station use separate views of shared state. The station has a material grid; onboard tanks use a bounded droplet model, not a full moving-grid fluid solver. The starter uses one static destination and simplified collision and pressure rules. It does not yet include combat, ship fracture, NPCs, a star-system campaign, audio, final pixel art, arbitrary salvage, or material transfer between ship and station.
 
 Cargo, habitat, radiator, and greenhouse modules affect mass and power now. Their future storage, crew, heat-rejection, and biological systems are described in the design; metadata alone does not implement those systems.
 
@@ -59,9 +61,10 @@ Use `godot4` instead if that is the executable name on your machine. The game cu
 | Context | Controls |
 |---|---|
 | Flight | **W/S** forward/reverse thrust; **A/D** rotate; **Q/E** strafe; hold **Space** to brake |
-| Flight assist | **X** toggles assistance; disabling it permits unassisted coasting |
+| Flight assist / cabin | **X** toggles assistance; disabling it permits unassisted coasting. **Tab** leaves the helm for the cabin while the ship keeps moving |
+| Aboard your ship | **A/D** walk; **W/S** climb ladders; **Space** jump; **F** at the seat pilots/undocks; **F** at the airlock boards a docked station; **G** toggles tank gravity only |
 | Dock | **F** near the amber beacon, facing right, below 35 world units/s and low spin |
-| Greenhouse | **A/D** walk; **Space** jump; **F** operates the nearby console, recovers seeds, or returns through the left airlock |
+| Greenhouse | **A/D** walk; **Space** jump; **F** operates the nearby console, recovers seeds, or returns aboard through the left airlock |
 | Tools | **1** heat; **2** cool; **3** patch; **4** cut; aim with mouse and hold **left mouse** within 18 cells |
 | Shipyard | **B** while docked; **1–5** select modules; **left mouse** installs; **right mouse** returns a module; **B/Escape** closes |
 | Journey | **F5** save; **F9** load; mission/build actions also save |
@@ -69,7 +72,7 @@ Use `godot4` instead if that is the executable name on your machine. The game cu
 
 The heat tool starts with 1,800 of 3,000 game heat units. Cool material to refill it; heat material to spend that store. Aim at the **bottom of the ice barrier** to make a four-cell-high walking passage. The warm machine beyond the barrier is another finite source. Patch repairs original hull/panel locations. Cut removes metal or glass; use heat on ice.
 
-The station's air pump waits for a sealed hull. With power restored, no breaches, a ground-level passage, and pressure at least 75%, the seed bank can be recovered. Press **B**, choose the greenhouse, attach it beside a room, then return to the left airlock and press **F**.
+The station's air pump waits for a sealed hull. With power restored, no breaches, a ground-level passage, and pressure at least 75%, the seed bank can be recovered. Press **B**, choose the greenhouse, attach it beside a room, then return to the left airlock and press **F**. You can walk into an attached upper room by climbing its ladder. Return to the flight seat and press **F** to undock.
 
 ## Validation
 
@@ -79,11 +82,13 @@ Run the focused suites from the repository root:
 godot --headless --path . --script tests/test_ship_model.gd
 godot --headless --path . --script tests/test_material_world.gd
 godot --headless --path . --script tests/test_flight_collision.gd
+godot --headless --path . --script tests/test_ship_interior.gd
 godot --headless --path . --script tests/test_mission.gd -- --test
+godot --headless --path . --script scripts/capture_suite.gd -- --test --replay-only
 godot --headless --path . --quit-after 120 -- --test
 ```
 
-The mission suite exercises the actual scene and controls through scripted input and direct positioning at station interactions. It is not a human playtest or a measure of visual quality. Recorded results and known limits belong in [STATUS.md](docs/STATUS.md).
+The mission suite checks state transitions and persistence, using direct positioning for some isolated cases. A separate complete replay flies, walks, jumps, climbs, operates tools, and places the greenhouse through synthetic keyboard and mouse input, without waypoint teleports or direct mission-state edits. These are automated playtests, not a human control-feel assessment. [CI](.github/workflows/validate.yml) runs the tests and records actual Godot viewport screenshots using a virtual display. Recorded results and known limits belong in [STATUS.md](docs/STATUS.md).
 
 ## Design and development
 
@@ -92,4 +97,4 @@ The mission suite exercises the actual scene and controls through scripted input
 - [Current status and next milestone](docs/STATUS.md): what has actually been tested and what to improve next.
 - [Contributor/agent instructions](AGENTS.md): preserve the integrated playable loop and separate results from intentions.
 
-The next major goal is a **navigable custom ship interior with materials that behave correctly while the vessel moves**, followed by a second destination that gives restoration a different physical problem. Improve the art, flight feel, and material readability through playtesting along the way.
+The next major goal is to **make the recovered greenhouse useful aboard the ship**, with an actual water/power/heat loop, then add a second destination with a different physical problem. The bounded tank experiment is an early check of moving-frame behavior; general material grids, ship/station transfer, and pressure compartments still need work. Improve the art, flight feel, and material readability through playtesting along the way.

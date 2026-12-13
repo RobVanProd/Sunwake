@@ -3,7 +3,19 @@ name: Validate and capture SUNWAKE
 on:
   push:
     branches: [main]
+    paths:
+      - project.godot
+      - scenes/**
+      - scripts/**
+      - tests/**
+      - .github/workflows/validate.yml
   pull_request:
+    paths:
+      - project.godot
+      - scenes/**
+      - scripts/**
+      - tests/**
+      - .github/workflows/validate.yml
   workflow_dispatch:
 
 permissions:
@@ -65,6 +77,8 @@ jobs:
             timeout 120 godot --headless --path . --script "$sunwake_test" -- --test \
               2>&1 | tee "captures/ci/logs/$sunwake_name.log"
           done
+          timeout 180 godot --headless --path . --script scripts/capture_suite.gd \
+            -- --test --replay-only 2>&1 | tee captures/ci/logs/journey_replay.log
           timeout 60 godot --headless --path . --quit-after 120 -- --test \
             2>&1 | tee captures/ci/logs/main_scene.log
 
@@ -82,4 +96,3 @@ jobs:
           path: captures/ci/
           if-no-files-found: error
           retention-days: 14
-

@@ -4,9 +4,9 @@
 
 Godot 4 is the initial host for input, the game loop, rendering, and packaging. Its custom 2D drawing API supports the small procedural scenes used to test the first loop [1]. It does not supply SUNWAKE's complete material, pressure, construction, or restoration model.
 
-The first prototype is scoped as a small native game with separate flight and station views. A pure-data ship model supplies layout and handling. A station-local material model supplies water, ice, tool heat, and simplified compartment pressure. The game layer connects them through docking, restoration, inventory, building, and saving.
+The prototype uses separate flight, walkable ship-interior, and station views that share the same ship and mission state. A pure-data ship model supplies layout and handling. A station-local material model supplies water, ice, tool heat, and simplified compartment pressure. The game layer connects them through docking, restoration, inventory, building, and saving.
 
-These are implementation boundaries and acceptance requirements. They do not certify a feature as complete. The README and test evidence must identify what the current commit actually demonstrates. In particular, fluids inside a moving or rotating ship are not solved by this starter architecture.
+These are implementation boundaries and acceptance requirements. They do not certify a feature as complete. The README and test evidence must identify what the current commit actually demonstrates. The current ship interior includes a small bounded droplet tank experiment. This does not establish a general fluid solver for arbitrary moving ship interiors.
 
 ## Ownership of state
 
@@ -14,6 +14,7 @@ These are implementation boundaries and acceptance requirements. They do not cer
 |---|---|---|
 | Ship model | Modules, vessel position and velocity, angle and angular velocity, assistance mode | Validate layout; calculate mass properties; advance flight |
 | Material world | Material cells, cell temperatures, compartment pressure, power, tool reservoir | Move material, exchange heat, change phase, apply valid tool actions |
+| Ship interior | Rooms derived from authoritative modules, walking tiles/doors/ladders, contained droplet tanks | Keep geometry aligned with construction; advance bounded onboard experiments; validate snapshots against ship layout |
 | Mission/game layer | View and interaction state, destination state, recovered inventory, objective progress | Coordinate docking, boarding, recovery, building, and saving |
 | Renderer/UI | Camera and transient presentation | Draw model state and explain available actions |
 
@@ -53,9 +54,13 @@ The initial pressure model represents one compartment. A breach permits finite o
 
 Later compartment topology can use connected air regions and an opening graph. Rebuild only affected regions when walls or doors change. Distinguish external vacuum, sealed empty spaces, and open connections. Avoid perpetual suction after pressures equalize and avoid treating vacuum as an instant freezing rule.
 
-## Moving interiors: planned design and risk
+## Moving interiors: current experiment and remaining risk
 
-Give each vessel or station its own local material grid and rigid transform. Local coordinates preserve cell adjacency when a vessel rotates. Transform points, directions, and interactions between local and world space through explicit helpers. Avoid re-rasterizing an entire ship into a world grid every frame.
+Current rooms use a 12 × 10 local cell block per module. The same authoritative layout generates side doors and vertical ladder hatches. Explicit helpers convert interior cells to ship coordinates and world space; negative module coordinates use floor division.
+
+Onboard tanks currently hold 32 equal-mass droplets each. Raw world-space COM acceleration, angular velocity, and angular acceleration feed local translational, Coriolis, Euler, and centrifugal terms. Inelastic particle and wall contacts, speed limits, and acceleration limits keep this small experiment bounded. It has no surface tension, incompressibility, thermal behavior, or feedback into ship mass/flight. Walking uses fixed cabin gravity; the G control changes only the tank experiment. Surviving room tanks persist through construction, and snapshots validate the interior against the ship module list.
+
+The next general model should give each vessel or station its own local material grid and rigid transform. Local coordinates preserve cell adjacency when a vessel rotates. Transform points, directions, and interactions between local and world space through explicit helpers. Avoid re-rasterizing an entire ship into a world grid every frame.
 
 This solves a representation problem, not all of the dynamics. A moving grid needs consistent treatment of acceleration, rotation, and material momentum. Liquids and loose bodies must respond to the chosen frame model. Cross-vessel transfer through docks needs clear ownership and conservative handoff. Collision between two independently transformed grids also requires its own method.
 
@@ -63,7 +68,7 @@ A cabin gravity device is explicit setting fiction and can simplify early interi
 
 ## Persistence
 
-Use a versioned save envelope. Store module kind, cell, orientation, flight state as needed, recovered inventory, destination completion, and enough material state to honor the documented save behavior. Avoid saving engine node identities or transient rendering objects.
+Use a versioned save envelope. Schema 2 stores the generated interior state, cabin actor position, and resume view. Schema 1 remains loadable and derives its missing interior from the saved ship. Godot JSON numbers decode as floats: validate version numbers with explicit finite numeric equality, not type-sensitive Array membership. Store module kind, cell, orientation, flight state as needed, recovered inventory, destination completion, and enough material state to honor the documented save behavior. Avoid saving engine node identities or transient rendering objects.
 
 Parse into temporary data, then validate types, finite numeric values, limits, known catalog entries, connectivity, resource counts, and mission consistency. Apply only a valid complete snapshot. Preserve an unreadable save for diagnosis and show a useful message; never silently overwrite it with a new game.
 
@@ -79,8 +84,8 @@ Prioritize the next work in this order:
 
 1. Complete and verify the end-to-end first mission.
 2. Improve flight controls, docking feedback, and construction clarity.
-3. Link the editable layout to navigable, persistent ship rooms.
-4. Validate moving-frame materials and compartment connections.
+3. Make one recovered ship device useful through a real resource loop.
+4. Extend the bounded moving-frame tank experiment toward material grids and compartment connections.
 5. Add a second destination with a different material problem.
 6. Expand structural damage, salvage ownership graphs, large liquid volumes, art, sound, and performance work as measured needs require.
 
