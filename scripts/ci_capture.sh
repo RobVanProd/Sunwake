@@ -54,10 +54,24 @@ python3 - "$sunwake_output" "$sunwake_journey_status" <<'PY'
 import hashlib
 import json
 import pathlib
+import re
 import struct
 import sys
 
 output = pathlib.Path(sys.argv[1])
+engine_errors = []
+warning_count = 0
+engine_error_pattern = re.compile(r"^(?:ERROR|SCRIPT ERROR):")
+for log_path in sorted((output / "logs").glob("capture_*.log")):
+    for line_number, line in enumerate(log_path.read_text(errors="replace").splitlines(), 1):
+        if engine_error_pattern.match(line):
+            engine_errors.append({
+                "file": str(log_path.relative_to(output)),
+                "line": line_number,
+                "message": line,
+            })
+        elif line.startswith("WARNING:"):
+            warning_count += 1
 captures = []
 png_paths = sorted(
     image_path
@@ -88,6 +102,13 @@ manifest = {
     "display": "X11 (CI uses Xvfb and Mesa software OpenGL)",
     "timing": "Fixed 60 Hz simulation; checkpoint screenshots, not a continuous recording or performance measurement",
     "captures": captures,
+    "render_validation": {
+        "passed": int(sys.argv[2]) == 0 and not engine_errors,
+        "engine_error_count": len(engine_errors),
+        "engine_errors": engine_errors,
+        "warning_count": warning_count,
+        "rule": "Native capture logs must contain no lines beginning ERROR: or SCRIPT ERROR:. WARNING: lines do not fail this gate.",
+    },
     "journey": {
         "exit_status": int(sys.argv[2]),
         "manifest": str(journey_manifest.relative_to(output)) if journey_manifest.exists() else None,
@@ -96,5 +117,8 @@ manifest = {
 }
 (output / "capture_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 print(json.dumps(manifest, indent=2))
+if engine_errors:
+    print(f"Capture validation failed: {len(engine_errors)} engine errors in native capture logs; manifest and images preserved.", file=sys.stderr)
+    raise SystemExit(1)
 PY
 exit "$sunwake_journey_status"

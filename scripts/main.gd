@@ -720,8 +720,8 @@ func _make_planet_texture() -> Texture2D:
 
 func _ship_view() -> Dictionary:
 	var bounds: Rect2 = interior.scene_bounds
-	var zoom := minf(12.0, minf(760.0 / (bounds.size.x + 4), 280.0 / (bounds.size.y + 4)))
-	return {"zoom": zoom, "origin": Vector2(480, 292) - bounds.get_center() * zoom}
+	var zoom := minf(12.0, minf(760.0 / (bounds.size.x + 4), 240.0 / (bounds.size.y + 4)))
+	return {"zoom": zoom, "origin": Vector2(480, 274) - bounds.get_center() * zoom}
 
 
 func _draw_ship_interior() -> void:
@@ -729,6 +729,9 @@ func _draw_ship_interior() -> void:
 	var zoom: float = view["zoom"]
 	var origin: Vector2 = view["origin"]
 	_text(Vector2(30, 135), "ABOARD YOUR SHIP  /  %s" % ("DOCKED AT HEARTH NINE" if docked else "UNDER WAY"), 13, AMBER)
+	var current_room: Dictionary = ship.get_module_at(interior.module_cell_at(ship_player - Vector2(0, 1)))
+	if not current_room.is_empty():
+		_text(Vector2(746, 135), ShipModel.MODULES[current_room["kind"]]["name"].to_upper(), 10, TEAL)
 	draw_set_transform(origin, 0, Vector2.ONE * zoom)
 	for room: Dictionary in interior.rooms:
 		var rect: Rect2 = room["rect"]
@@ -807,6 +810,10 @@ func _draw_ship_interior() -> void:
 	draw_rect(Rect2(at + Vector2(0.2, -0.8), Vector2(0.6, 0.8)), Color("8f857c"))
 	draw_set_transform(Vector2.ZERO)
 	for room: Dictionary in interior.rooms:
+		# Labels above exposed roofs stay clear of a room fitted upstairs.
+		# The current room's full name also appears in the cabin status bar.
+		if not ship.get_module_at(room["cell"] + Vector2i.UP).is_empty():
+			continue
 		var p: Vector2 = origin + room["rect"].position * zoom
 		var label: String = ShipModel.MODULES[room["kind"]]["name"]
 		if zoom < 8:
@@ -930,7 +937,7 @@ func _draw_station() -> void:
 		if world.power_on:
 			draw_rect(Rect2(ROOM_ORIGIN + Vector2(x + 1, 9) * PIXEL, Vector2(26, 3)), AMBER)
 			var lamp := ROOM_ORIGIN + Vector2(x + 3.5, 10) * PIXEL
-			draw_colored_polygon(PackedVector2Array([lamp - Vector2(7, 0), lamp + Vector2(7, 0), lamp + Vector2(24, 110), lamp - Vector2(24, 110)]), Color(0.8, 0.62, 0.36, 0.055))
+			draw_colored_polygon(PackedVector2Array([lamp - Vector2(7, 0), lamp + Vector2(7, 0), lamp + Vector2(24, 110), lamp + Vector2(-24, 110)]), Color(0.8, 0.62, 0.36, 0.055))
 		for y in [16, 28]:
 			draw_rect(Rect2(ROOM_ORIGIN + Vector2(x + 2, y) * PIXEL, Vector2(30, 2)), Color("39413f"))
 	# Pipes, hanging cable, and the service deck sit behind the material field.
@@ -1040,7 +1047,7 @@ func _draw_hud() -> void:
 	if docked:
 		objective = "02  Power → thaw a passage → seal hull → recover seeds."
 	if recovered:
-		objective = "03  Fit the greenhouse in your shipyard. Then depart."
+		objective = "03  Greenhouse installed. Return to the flight seat and depart." if _has_module("greenhouse") else "03  Fit the greenhouse in your shipyard. Then depart."
 	if mission_complete:
 		objective = "FIRST LIGHT COMPLETE  ·  A living garden travels with you."
 	_text(Vector2(30, 100), objective, 15, TEAL if mission_complete else CREAM)
