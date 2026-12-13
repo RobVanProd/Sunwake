@@ -21,10 +21,10 @@ Reference engine: **Godot 4.7.2.stable.official.ed1daf0bf**, Linux.
 | Swept flight collision | 22 | Fast translation, initial overlap, near misses, tangency, separation |
 | Ship interior | 48 | Generated doors/ladders, signed transforms, surviving-room state, tank dynamics, validated snapshots |
 | Mission integration | 149 | Cabin/airlock transitions, restoration, construction, upstairs access, ship motion, inventory, schema migration and file persistence |
-| Complete input replay | 33 | Flight, walking, jumping, climbing, tools, building, departure, and tank response through real synthetic keyboard/mouse events |
-| **Total** | **348** | Automated checks; not a human control-feel rating |
+| Complete input replay | 48 | Flight, walking, jumping, climbing, tools, building, departure, tank response, and 15 observed-pointer checks through real synthetic keyboard/mouse events |
+| **Total** | **363** | Automated checks; not a human control-feel rating |
 
-The complete replay advances **1,721 fixed steps**. It contains no waypoint position assignments, direct material deletion, or direct mission-state edits. Pointer coordinates pass through the actual viewport/window transform. Eight checkpoints are available for native graphical capture.
+The complete replay advances **1,721 fixed steps**. It contains no waypoint position assignments, direct material deletion, or direct mission-state edits. Pointer coordinates pass through the actual viewport/window transform. Native runs also move the operating-system cursor used by Godot's mouse polling; every requested target is checked against the observed logical pointer position. Eight checkpoints are available for native graphical capture.
 
 The separate integration suite still directly positions actors for some isolated validation cases. It tests schema-2 saves of the cabin actor, generated interior, and tank state, plus ordinary JSON migration from schema 1. Invalid state is rejected before live-state mutation.
 
@@ -32,13 +32,20 @@ The separate integration suite still directly positions actors for some isolated
 
 The local executor cannot create a graphical display. The repository now has a GitHub Actions runner using **Xvfb and Mesa software OpenGL** with the pinned official Godot release and its published checksum. It runs all suites and captures Godot's actual viewport after rendering. The initial baseline run succeeded and produced real flight, greenhouse, and shipyard screenshots.
 
-The 0.2 graphical capture is pending this source commit's CI run. Each artifact records the source SHA, engine version, renderer, test logs, image dimensions and hashes, and complete replay assertions. Fixed capture timing is **not a real-time performance measurement**. A human control-feel playtest remains outstanding even after rendered screenshots are reviewed.
+The final 0.2 run passed on source [`da75124`](https://github.com/RobVanProd/Sunwake/commit/da75124727152547e4b03258af95934ee33a525c): [CI run 49062448433](https://github.com/RobVanProd/Sunwake/actions/runs/49062448433). All **363 functional checks** passed. The native replay passed **56/56 checks**: the same 48 replay/pointer checks plus eight successful PNG writes. It completed the same 1,721 steps and produced all eight journey checkpoints. The native capture logs contain **zero engine errors**; five software-driver V-Sync warnings were recorded separately.
+
+The [eight-frame gameplay gallery](screenshots/first-light-0.2/README.md) is committed with [provenance, image hashes, renderer details, and test output](validation/first-light-0.2/index.json). Review confirmed the visible ice passage and sealed hull, restored lights, attached upper greenhouse, astronaut inside that room, changed exterior silhouette, and moving-tank state. Labels and prompts remain clear after the screenshot-driven fixes. Native pointer error stayed within one logical pixel across all 15 targets.
+
+Fixed capture timing is **not a real-time performance measurement**. A human control-feel playtest remains outstanding. Future documentation-only commits may follow the tested source without changing the executable.
 
 ## Bugs found and fixed during this pass
 
 - The station spawn was simultaneously near the console and the exit. The return-to-ship trigger now occupies a distinct left-hand zone, so F has a clear target.
 - Godot decodes JSON numbers as floats, while Array membership compares types strictly. Explicit finite numeric version checks now accept valid schema 1/2 files and reject booleans, fractions, and non-finite versions.
 - The builder returns to the view that opened it. Room removal relocates an invalid cabin actor to a safe surviving position.
+- A native rendered run caught a test-harness error that headless execution hid: injected mouse events did not move the operating-system cursor polled by the game. The harness now synchronizes that cursor and validates all 15 pointer targets before acting.
+- Screenshot review led to a persistent breach marker after depressurization, an airlock label, a dark status-panel backing, and distinct two-letter builder labels with full module names on hover. Stacked-room labels and the cabin framing now leave the action text clear.
+- The restored station exposed a self-crossing lamp polygon. Its final vertex now forms a valid light cone; capture CI also rejects engine rendering errors even when the game process exits successfully.
 - Forward room extensions retain the existing berth clearance; the earlier swept-translation and inventory protections remain covered.
 
 ## Current model boundaries

@@ -1,0 +1,105 @@
+{
+  "revision": "da75124727152547e4b03258af95934ee33a525c",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "source": "Godot game viewport captured after RenderingServer.frame_post_draw",
+  "display": "X11 (CI uses Xvfb and Mesa software OpenGL)",
+  "timing": "Fixed 60 Hz simulation; checkpoint screenshots, not a continuous recording or performance measurement",
+  "captures": [
+    {
+      "file": "journey/flight_start.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "497c881795a48771ff950401af3953018f1afb2182a5ec1b8988e519d910f03c"
+    },
+    {
+      "file": "journey/flight_upgraded.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "b47a14fbe6805eb431c1e46c7f10ad93037bc57e0de63d343e915f3562561b7f"
+    },
+    {
+      "file": "journey/ship_inertia.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "e9e8c9b1be177645f03e1a18f784e51271f966b1473596c6e6008f725d9239a8"
+    },
+    {
+      "file": "journey/ship_initial.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "e7e4c6025d2a51ebc8da02a554da02c272ade89e85936897491af0a81cc41acd"
+    },
+    {
+      "file": "journey/ship_interior.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "292eca34d0072c8e6e15cfb0ec3a5b16f1a46dc1e446d7e9e9d1815a974f824e"
+    },
+    {
+      "file": "journey/shipyard.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "5df602c788e5e4b22b12728c3bfd9638a2004e143cf93f668e08622dd39b3744"
+    },
+    {
+      "file": "journey/station_before.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "fc0de61e10c651d048dbd432999762b7668907755d2ba38963e57e7966c05146"
+    },
+    {
+      "file": "journey/station_restored.png",
+      "kind": "scripted journey checkpoint",
+      "width": 960,
+      "height": 540,
+      "sha256": "02f649c8254de12dcecb010a0a8d6a8f1694ad1c0d99fab7f461b9f623571059"
+    },
+    {
+      "file": "screenshots/flight.png",
+      "kind": "static view",
+      "width": 960,
+      "height": 540,
+      "sha256": "51bd9ec09aec1d5d4024452cfa354830f5b59ecf823dae2a56b6eba0b46b2318"
+    },
+    {
+      "file": "screenshots/ship.png",
+      "kind": "static view",
+      "width": 960,
+      "height": 540,
+      "sha256": "54a565e425ddbc8126f4f8a847d0e984bac084d013ee5b312a1944bb0efe11cb"
+    },
+    {
+      "file": "screenshots/station.png",
+      "kind": "static view",
+      "width": 960,
+      "height": 540,
+      "sha256": "a72fc2d58cb81a3f70670ddc00b47685a32cf698e47e8e3b0fb3d2853c832182"
+    },
+    {
+      "file": "screenshots/yard.png",
+      "kind": "static view",
+      "width": 960,
+      "height": 540,
+      "sha256": "95209df76ea1148d84afbd5ae1249db06c589134ace21d16a44046c36a37753f"
+    }
+  ],
+  "render_validation": {
+    "passed": true,
+    "engine_error_count": 0,
+    "engine_errors": [],
+    "warning_count": 5,
+    "rule": "Native capture logs must contain no lines beginning ERROR: or SCRIPT ERROR:. WARNING: lines do not fail this gate."
+  },
+  "journey": {
+    "exit_status": 0,
+    "manifest": "journey/capture_manifest.json",
+    "manifest_sha256": "2f4b06a4007cf787dc01e8701ebcbe80f108c028f4cdf7d4ae643ba851969264"
+  }
+}

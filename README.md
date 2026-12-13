@@ -4,9 +4,9 @@
 
 SUNWAKE is a space exploration and restoration game built around reactive pixel materials, direct piloting, and a ship that grows from the parts you recover. Warm cabins, worn machinery, strange gardens, and quiet space define its intended mood.
 
-![SUNWAKE art direction: a small service ship beside an orbital greenhouse](docs/art/sunwake_concept.png)
+![SUNWAKE 0.2: standing inside the recovered greenhouse fitted above the ship's living quarters](docs/screenshots/first-light-0.2/ship_interior.png)
 
-*Concept art, not an executable screenshot. The current prototype uses simpler procedural graphics.*
+*Actual Godot viewport capture from the complete input-driven mission. [See all eight gameplay checkpoints and their provenance](docs/screenshots/first-light-0.2/README.md).*
 
 ## Current build: First Light, prototype 0.2
 
@@ -30,7 +30,7 @@ This repository includes a runnable **native Godot prototype** and the longer-te
 - A simplified compartment pressure model: finite outflow through hull gaps and a regulated air supply after repair.
 - A small astronaut controller, reachable tools, actual collision with the frozen obstruction, mission interactions, and one-time recovery.
 - Versioned saves for the ship, material state, mission, and module inventory. Invalid loads leave live state untouched; an unreadable main save blocks automatic replacement until an explicit new journey.
-- Headless model and mission tests. See [current validation and limits](docs/STATUS.md).
+- Automated model and mission tests, a complete input-driven replay, and native viewport capture CI. See [current validation and limits](docs/STATUS.md).
 
 ### Boundaries of this prototype
 
@@ -95,6 +95,8 @@ The mission suite checks state transitions and persistence, using direct positio
 - [Game design](docs/GAME_DESIGN.md): player fantasy, piloting, ship building, material interactions, art direction, and the complete first mission.
 - [Architecture](docs/ARCHITECTURE.md): model ownership, fixed steps, construction, thermal/pressure approximations, persistence, and moving-interior risks.
 - [Current status and next milestone](docs/STATUS.md): what has actually been tested and what to improve next.
+- [Rendered gameplay gallery](docs/screenshots/first-light-0.2/README.md): the first mission, restored station, fitted greenhouse, and departure.
+- [Concept art](docs/art/sunwake_concept.png): the longer-term art direction, separate from current executable screenshots.
 - [Contributor/agent instructions](AGENTS.md): preserve the integrated playable loop and separate results from intentions.
 
 The next major goal is to **make the recovered greenhouse useful aboard the ship**, with an actual water/power/heat loop, then add a second destination with a different physical problem. The bounded tank experiment is an early check of moving-frame behavior; general material grids, ship/station transfer, and pressure compartments still need work. Improve the art, flight feel, and material readability through playtesting along the way.

@@ -1,0 +1,38 @@
+test_ship_model.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SHIP MODEL: 60 checks passed.
+
+test_material_world.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Material simulation: 36/36 checks passed
+
+test_flight_collision.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FLIGHT COLLISION: 22 checks passed.
+
+test_ship_interior.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Ship interior: 48/48 checks passed
+
+test_mission.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Mission integration: 149/149 checks passed
+Scope: real main-scene APIs, fixed simulation steps, synthetic flight input, direct station positioning; no visual/manual play claim.
+
+journey_replay.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SUNWAKE scripted replay: 48/48 checks passed; 1721 fixed steps; 0 actual viewport captures.
+
+capture_journey.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SUNWAKE scripted replay: 56/56 checks passed; 1721 fixed steps; 8 actual viewport captures.

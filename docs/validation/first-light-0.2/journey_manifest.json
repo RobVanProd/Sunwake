@@ -1,0 +1,775 @@
+{
+  "assertions": [
+    {
+      "label": "main scene supplies safe test mode and the walkable cabin",
+      "passed": true,
+      "physics_step": 0
+    },
+    {
+      "label": "save actual rendered viewport: flight_start",
+      "passed": true,
+      "physics_step": 0
+    },
+    {
+      "label": "synthetic thrust and bounded braking reach a slow docking approach",
+      "passed": true,
+      "physics_step": 331
+    },
+    {
+      "label": "F docks the flown vessel and places the astronaut in its cabin",
+      "passed": true,
+      "physics_step": 331
+    },
+    {
+      "label": "save actual rendered viewport: ship_initial",
+      "passed": true,
+      "physics_step": 331
+    },
+    {
+      "label": "walk through ship rooms to x=9.00",
+      "passed": true,
+      "physics_step": 354
+    },
+    {
+      "label": "walking to the ship airlock and pressing F boards Hearth Nine",
+      "passed": true,
+      "physics_step": 354
+    },
+    {
+      "label": "save actual rendered viewport: station_before",
+      "passed": true,
+      "physics_step": 384
+    },
+    {
+      "label": "F at the console restores life-support power",
+      "passed": true,
+      "physics_step": 384
+    },
+    {
+      "label": "walk through station to x=39.00",
+      "passed": true,
+      "physics_step": 450
+    },
+    {
+      "label": "injected pointer reaches logical target (610.5, 336.5) (observed (610.0001, 336.0))",
+      "passed": true,
+      "physics_step": 450
+    },
+    {
+      "label": "injected pointer reaches logical target (615.5, 336.5) (observed (615.3334, 336.0))",
+      "passed": true,
+      "physics_step": 462
+    },
+    {
+      "label": "injected pointer reaches logical target (620.5, 336.5) (observed (620.0001, 336.0))",
+      "passed": true,
+      "physics_step": 474
+    },
+    {
+      "label": "injected pointer reaches logical target (610.5, 341.5) (observed (610.0001, 341.3333))",
+      "passed": true,
+      "physics_step": 486
+    },
+    {
+      "label": "injected pointer reaches logical target (615.5, 341.5) (observed (615.3334, 341.3333))",
+      "passed": true,
+      "physics_step": 498
+    },
+    {
+      "label": "injected pointer reaches logical target (620.5, 341.5) (observed (620.0001, 341.3333))",
+      "passed": true,
+      "physics_step": 510
+    },
+    {
+      "label": "injected pointer reaches logical target (610.5, 346.5) (observed (610.0001, 346.0))",
+      "passed": true,
+      "physics_step": 522
+    },
+    {
+      "label": "injected pointer reaches logical target (615.5, 346.5) (observed (615.3334, 346.0))",
+      "passed": true,
+      "physics_step": 534
+    },
+    {
+      "label": "injected pointer reaches logical target (620.5, 346.5) (observed (620.0001, 346.0))",
+      "passed": true,
+      "physics_step": 546
+    },
+    {
+      "label": "injected pointer reaches logical target (610.5, 351.5) (observed (610.0001, 351.3333))",
+      "passed": true,
+      "physics_step": 558
+    },
+    {
+      "label": "injected pointer reaches logical target (615.5, 351.5) (observed (615.3334, 351.3333))",
+      "passed": true,
+      "physics_step": 570
+    },
+    {
+      "label": "injected pointer reaches logical target (620.5, 351.5) (observed (620.0001, 351.3333))",
+      "passed": true,
+      "physics_step": 582
+    },
+    {
+      "label": "pointer-driven heat spends the reservoir and opens a real walking passage",
+      "passed": true,
+      "physics_step": 594
+    },
+    {
+      "label": "walk through station to x=63.00",
+      "passed": true,
+      "physics_step": 670
+    },
+    {
+      "label": "outward jump clears the warm-machine obstacle",
+      "passed": true,
+      "physics_step": 715
+    },
+    {
+      "label": "walk through station to x=83.00",
+      "passed": true,
+      "physics_step": 733
+    },
+    {
+      "label": "injected pointer reaches logical target (845.5, 281.5) (observed (845.3334, 281.3333))",
+      "passed": true,
+      "physics_step": 733
+    },
+    {
+      "label": "pointer-driven repair, heat, power, and elapsed time restore the station",
+      "passed": true,
+      "physics_step": 1173
+    },
+    {
+      "label": "F recovers exactly one greenhouse after real restoration",
+      "passed": true,
+      "physics_step": 1173
+    },
+    {
+      "label": "save actual rendered viewport: station_restored",
+      "passed": true,
+      "physics_step": 1173
+    },
+    {
+      "label": "walk through station to x=73.00",
+      "passed": true,
+      "physics_step": 1204
+    },
+    {
+      "label": "return jump clears the warm-machine obstacle",
+      "passed": true,
+      "physics_step": 1249
+    },
+    {
+      "label": "walk through station to x=12.00",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "station airlock returns the astronaut to the still-docked custom ship",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "B opens construction from the ship interior",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "injected pointer reaches logical target (474.0, 240.0) (observed (474.0, 240.0))",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "injected pointer reaches logical target (920.0, 450.0) (observed (920.0001, 450.0))",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "pointer-driven construction attaches the recovered greenhouse above the habitat",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "save actual rendered viewport: shipyard",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "closing the shipyard returns to the cabin it was opened from",
+      "passed": true,
+      "physics_step": 1401
+    },
+    {
+      "label": "walk through ship rooms to x=18.00",
+      "passed": true,
+      "physics_step": 1435
+    },
+    {
+      "label": "climb the generated ladder to feet y=-1.10",
+      "passed": true,
+      "physics_step": 1482
+    },
+    {
+      "label": "walk through ship rooms to x=15.00",
+      "passed": true,
+      "physics_step": 1494
+    },
+    {
+      "label": "the astronaut reaches the newly built greenhouse through its generated ladder",
+      "passed": true,
+      "physics_step": 1506
+    },
+    {
+      "label": "save actual rendered viewport: ship_interior",
+      "passed": true,
+      "physics_step": 1506
+    },
+    {
+      "label": "walk through ship rooms to x=18.00",
+      "passed": true,
+      "physics_step": 1518
+    },
+    {
+      "label": "climb the generated ladder to feet y=8.90",
+      "passed": true,
+      "physics_step": 1562
+    },
+    {
+      "label": "walk through ship rooms to x=3.00",
+      "passed": true,
+      "physics_step": 1619
+    },
+    {
+      "label": "walking back to the cockpit and pressing F departs with the recovered greenhouse",
+      "passed": true,
+      "physics_step": 1619
+    },
+    {
+      "label": "the upgraded ship flies away under real reverse thrust",
+      "passed": true,
+      "physics_step": 1709
+    },
+    {
+      "label": "save actual rendered viewport: flight_upgraded",
+      "passed": true,
+      "physics_step": 1709
+    },
+    {
+      "label": "TAB leaves the helm for the moving ship interior",
+      "passed": true,
+      "physics_step": 1709
+    },
+    {
+      "label": "ship motion continues while the player is inside",
+      "passed": true,
+      "physics_step": 1721
+    },
+    {
+      "label": "bounded braking reaches the moving-frame tank model",
+      "passed": true,
+      "physics_step": 1721
+    },
+    {
+      "label": "the cabin motion demonstration preserves droplet count",
+      "passed": true,
+      "physics_step": 1721
+    },
+    {
+      "label": "save actual rendered viewport: ship_inertia",
+      "passed": true,
+      "physics_step": 1721
+    }
+  ],
+  "captures": [
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/flight_start.png",
+      "height": 540,
+      "physics_step": 0,
+      "source": "Godot viewport pixels",
+      "stage": "flight_start",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/ship_initial.png",
+      "height": 540,
+      "physics_step": 331,
+      "source": "Godot viewport pixels",
+      "stage": "ship_initial",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/station_before.png",
+      "height": 540,
+      "physics_step": 384,
+      "source": "Godot viewport pixels",
+      "stage": "station_before",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/station_restored.png",
+      "height": 540,
+      "physics_step": 1173,
+      "source": "Godot viewport pixels",
+      "stage": "station_restored",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/shipyard.png",
+      "height": 540,
+      "physics_step": 1401,
+      "source": "Godot viewport pixels",
+      "stage": "shipyard",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/ship_interior.png",
+      "height": 540,
+      "physics_step": 1506,
+      "source": "Godot viewport pixels",
+      "stage": "ship_interior",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/flight_upgraded.png",
+      "height": 540,
+      "physics_step": 1709,
+      "source": "Godot viewport pixels",
+      "stage": "flight_upgraded",
+      "width": 960
+    },
+    {
+      "file": "/home/runner/work/Sunwake/Sunwake/captures/ci/journey/ship_inertia.png",
+      "height": 540,
+      "physics_step": 1721,
+      "source": "Godot viewport pixels",
+      "stage": "ship_inertia",
+      "width": 960
+    }
+  ],
+  "checks_passed": 56,
+  "checks_total": 56,
+  "display_driver": "X11",
+  "engine": "4.7.2-stable (official)",
+  "fixed_step_seconds": 0.0166666666666667,
+  "limitations": [
+    "Automated scripted replay, not a human control playtest",
+    "Simulation steps are explicit; elapsed wall time is not a real-time performance benchmark",
+    "PNG files, when present, contain actual Godot viewport pixels; no generated concept art is substituted"
+  ],
+  "method": "Actual main scene advanced at fixed steps with Input.parse_input_event keyboard and pointer events; native mouse polling is synchronized using Viewport.warp_mouse. No player/ship waypoint assignments or direct restoration/reward edits.",
+  "physics_steps": 1721,
+  "pointer_samples": [
+    {
+      "error_logical_pixels": 0.707063615322113,
+      "event_window_position": [
+        915.75,
+        504.75
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        610.000061035156,
+        336.0
+      ],
+      "physics_step": 450,
+      "requested": [
+        610.5,
+        336.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.527033388614655,
+      "event_window_position": [
+        923.25,
+        504.75
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        615.333374023438,
+        336.0
+      ],
+      "physics_step": 462,
+      "requested": [
+        615.5,
+        336.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.707063615322113,
+      "event_window_position": [
+        930.75,
+        504.75
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        620.000061035156,
+        336.0
+      ],
+      "physics_step": 474,
+      "requested": [
+        620.5,
+        336.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.526985168457031,
+      "event_window_position": [
+        915.75,
+        512.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        610.000061035156,
+        341.333343505859
+      ],
+      "physics_step": 486,
+      "requested": [
+        610.5,
+        341.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.235666289925575,
+      "event_window_position": [
+        923.25,
+        512.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        615.333374023438,
+        341.333343505859
+      ],
+      "physics_step": 498,
+      "requested": [
+        615.5,
+        341.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.526985168457031,
+      "event_window_position": [
+        930.75,
+        512.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        620.000061035156,
+        341.333343505859
+      ],
+      "physics_step": 510,
+      "requested": [
+        620.5,
+        341.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.707063615322113,
+      "event_window_position": [
+        915.75,
+        519.75
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        610.000061035156,
+        346.0
+      ],
+      "physics_step": 522,
+      "requested": [
+        610.5,
+        346.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.527033388614655,
+      "event_window_position": [
+        923.25,
+        519.75
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        615.333374023438,
+        346.0
+      ],
+      "physics_step": 534,
+      "requested": [
+        615.5,
+        346.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.707063615322113,
+      "event_window_position": [
+        930.75,
+        519.75
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        620.000061035156,
+        346.0
+      ],
+      "physics_step": 546,
+      "requested": [
+        620.5,
+        346.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.526985168457031,
+      "event_window_position": [
+        915.75,
+        527.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        610.000061035156,
+        351.333343505859
+      ],
+      "physics_step": 558,
+      "requested": [
+        610.5,
+        351.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.235666289925575,
+      "event_window_position": [
+        923.25,
+        527.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        615.333374023438,
+        351.333343505859
+      ],
+      "physics_step": 570,
+      "requested": [
+        615.5,
+        351.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.526985168457031,
+      "event_window_position": [
+        930.75,
+        527.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        620.000061035156,
+        351.333343505859
+      ],
+      "physics_step": 582,
+      "requested": [
+        620.5,
+        351.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.235666289925575,
+      "event_window_position": [
+        1268.25,
+        422.25
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        845.333374023438,
+        281.333343505859
+      ],
+      "physics_step": 733,
+      "requested": [
+        845.5,
+        281.5
+      ]
+    },
+    {
+      "error_logical_pixels": 0.000030517578125,
+      "event_window_position": [
+        711.0,
+        360.0
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        474.000030517578,
+        240.0
+      ],
+      "physics_step": 1401,
+      "requested": [
+        474.0,
+        240.0
+      ]
+    },
+    {
+      "error_logical_pixels": 0.00006103515625,
+      "event_window_position": [
+        1380.0,
+        675.0
+      ],
+      "native_cursor_warp": true,
+      "observed": [
+        920.000061035156,
+        450.0
+      ],
+      "physics_step": 1401,
+      "requested": [
+        920.0,
+        450.0
+      ]
+    }
+  ],
+  "replay_only": false,
+  "schema_version": 1,
+  "stages": [
+    {
+      "mission_complete": false,
+      "mode": "flight",
+      "physics_step": 0,
+      "recovered": false,
+      "ship_position": [
+        80.0,
+        150.0
+      ],
+      "ship_velocity": [
+        0.0,
+        0.0
+      ],
+      "stage": "flight_start",
+      "station_pressure": 0.68,
+      "tool_heat_hu": 1800.0
+    },
+    {
+      "mission_complete": false,
+      "mode": "ship",
+      "physics_step": 331,
+      "recovered": false,
+      "ship_position": [
+        660.0,
+        150.0
+      ],
+      "ship_velocity": [
+        0.0,
+        0.0
+      ],
+      "stage": "ship_initial",
+      "station_pressure": 0.00823801539537759,
+      "tool_heat_hu": 1800.0
+    },
+    {
+      "mission_complete": false,
+      "mode": "station",
+      "physics_step": 384,
+      "recovered": false,
+      "ship_position": [
+        660.0,
+        150.0
+      ],
+      "ship_velocity": [
+        0.0,
+        0.0
+      ],
+      "stage": "station_before",
+      "station_pressure": 0.00406369556860399,
+      "tool_heat_hu": 1800.0
+    },
+    {
+      "mission_complete": false,
+      "mode": "station",
+      "physics_step": 1173,
+      "recovered": true,
+      "ship_position": [
+        660.0,
+        150.0
+      ],
+      "ship_velocity": [
+        0.0,
+        0.0
+      ],
+      "stage": "station_restored",
+      "station_pressure": 0.996676385212918,
+      "tool_heat_hu": 600.000000000005
+    },
+    {
+      "mission_complete": false,
+      "mode": "yard",
+      "physics_step": 1401,
+      "recovered": true,
+      "ship_position": [
+        660.0,
+        150.0
+      ],
+      "ship_velocity": [
+        0.0,
+        0.0
+      ],
+      "stage": "shipyard",
+      "station_pressure": 0.999841015253938,
+      "tool_heat_hu": 600.000000000005
+    },
+    {
+      "mission_complete": false,
+      "mode": "ship",
+      "physics_step": 1506,
+      "recovered": true,
+      "ship_position": [
+        660.0,
+        150.0
+      ],
+      "ship_velocity": [
+        0.0,
+        0.0
+      ],
+      "stage": "ship_interior",
+      "station_pressure": 0.999960794844308,
+      "tool_heat_hu": 600.000000000005
+    },
+    {
+      "mission_complete": true,
+      "mode": "flight",
+      "physics_step": 1709,
+      "recovered": true,
+      "ship_position": [
+        575.200012207031,
+        150.0
+      ],
+      "ship_velocity": [
+        -51.000057220459,
+        0.0
+      ],
+      "stage": "flight_upgraded",
+      "station_pressure": 0.999997382704339,
+      "tool_heat_hu": 600.000000000005
+    },
+    {
+      "mission_complete": true,
+      "mode": "ship",
+      "physics_step": 1721,
+      "recovered": true,
+      "ship_position": [
+        565.866760253906,
+        150.0
+      ],
+      "ship_velocity": [
+        -43.0000419616699,
+        0.0
+      ],
+      "stage": "ship_inertia",
+      "station_pressure": 0.999997769687759,
+      "tool_heat_hu": 600.000000000005
+    }
+  ],
+  "success": true,
+  "viewport": {
+    "content_scale_mode": 2,
+    "content_scale_size": [
+      960,
+      540
+    ],
+    "visible_size": [
+      960.0,
+      540.0
+    ],
+    "window_size": [
+      1440,
+      810
+    ]
+  }
+}

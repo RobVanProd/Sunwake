@@ -1,0 +1,69 @@
+{
+  "tested_source_sha": "da75124727152547e4b03258af95934ee33a525c",
+  "workflow_run_id": 49062448433,
+  "workflow_url": "https://github.com/RobVanProd/Sunwake/actions/runs/49062448433",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "functional_checks": 363,
+  "native_replay_checks": 56,
+  "native_replay_note": "The 48 replay checks are repeated natively, plus 8 screenshot-save checks; do not double-count them as independent gameplay coverage.",
+  "fixed_simulation_steps": 1721,
+  "native_engine_errors": 0,
+  "screenshots": [
+    {
+      "file": "../../screenshots/first-light-0.2/flight_start.png",
+      "stage": "flight_start",
+      "width": 960,
+      "height": 540,
+      "sha256": "497c881795a48771ff950401af3953018f1afb2182a5ec1b8988e519d910f03c"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/ship_initial.png",
+      "stage": "ship_initial",
+      "width": 960,
+      "height": 540,
+      "sha256": "e7e4c6025d2a51ebc8da02a554da02c272ade89e85936897491af0a81cc41acd"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/station_before.png",
+      "stage": "station_before",
+      "width": 960,
+      "height": 540,
+      "sha256": "fc0de61e10c651d048dbd432999762b7668907755d2ba38963e57e7966c05146"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/station_restored.png",
+      "stage": "station_restored",
+      "width": 960,
+      "height": 540,
+      "sha256": "02f649c8254de12dcecb010a0a8d6a8f1694ad1c0d99fab7f461b9f623571059"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/shipyard.png",
+      "stage": "shipyard",
+      "width": 960,
+      "height": 540,
+      "sha256": "5df602c788e5e4b22b12728c3bfd9638a2004e143cf93f668e08622dd39b3744"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/ship_interior.png",
+      "stage": "ship_interior",
+      "width": 960,
+      "height": 540,
+      "sha256": "292eca34d0072c8e6e15cfb0ec3a5b16f1a46dc1e446d7e9e9d1815a974f824e"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/flight_upgraded.png",
+      "stage": "flight_upgraded",
+      "width": 960,
+      "height": 540,
+      "sha256": "b47a14fbe6805eb431c1e46c7f10ad93037bc57e0de63d343e915f3562561b7f"
+    },
+    {
+      "file": "../../screenshots/first-light-0.2/ship_inertia.png",
+      "stage": "ship_inertia",
+      "width": 960,
+      "height": 540,
+      "sha256": "e9e8c9b1be177645f03e1a18f784e51271f966b1473596c6e6008f725d9239a8"
+    }
+  ]
+}
