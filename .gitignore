@@ -1,0 +1,7 @@
+.godot/
+build/
+captures/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
